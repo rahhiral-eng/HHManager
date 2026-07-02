@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/constants.dart';
 import '../database/db_helper.dart';
 import '../models/models.dart';
+import '../services/share_service.dart';
 import '../theme/app_theme.dart';
 import 'payment_screen.dart';
 
@@ -36,52 +36,10 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
     });
   }
 
-  /// The bill text shared with the tenant. Per the PRD it never includes
-  /// the rate per unit, the amount paid, or the balance after payment.
-  String _billText(Bill b) {
-    final date = Fmt.date(DateTime.parse(b.billDate));
-    final month = Fmt.monthLabel(b.monthKey);
-    final buffer = StringBuffer()
-      ..writeln('*${Property.name.toUpperCase()}*')
-      ..writeln(Property.address)
-      ..writeln()
-      ..writeln('*RENT BILL - $month*')
-      ..writeln('Bill No: ${b.billNumber}')
-      ..writeln('Date: $date')
-      ..writeln()
-      ..writeln('Tenant: ${b.tenantName}')
-      ..writeln('Room: ${b.roomNumber}')
-      ..writeln()
-      ..writeln('Basic Rent: ${Fmt.money(b.basicRent)}')
-      ..writeln('Previous Reading: ${Fmt.reading(b.previousReading)}')
-      ..writeln('Current Reading: ${Fmt.reading(b.currentReading)}')
-      ..writeln('Units Consumed: ${Fmt.reading(b.units)}')
-      ..writeln('Electricity Charges: ${Fmt.money(b.electricityCharge)}')
-      ..writeln('Previous Balance: ${Fmt.money(b.previousBalance)}')
-      ..writeln()
-      ..writeln('*TOTAL AMOUNT DUE: ${Fmt.money(b.totalDue)}*')
-      ..writeln()
-      ..writeln('Thank you,')
-      ..writeln(Property.name)
-      ..writeln(Property.phone);
-    return buffer.toString();
-  }
-
-  Future<void> _shareOnWhatsApp(Bill b) async {
-    var phone = b.tenantPhone.replaceAll(RegExp(r'[^0-9]'), '');
-    if (phone.length == 10) phone = '91$phone';
-
-    final text = Uri.encodeComponent(_billText(b));
-    final uri = phone.isEmpty
-        ? Uri.parse('https://wa.me/?text=$text')
-        : Uri.parse('https://wa.me/$phone?text=$text');
-
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open WhatsApp.')),
-      );
-    }
+  Future<void> _snack(String msg) async {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
@@ -157,31 +115,63 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => _shareOnWhatsApp(bill),
-                  icon: const Icon(Icons.share),
-                  label: const Text('Share on WhatsApp'),
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    try {
+                      await ShareService.shareBillPdf(bill);
+                    } catch (_) {
+                      _snack('Could not share PDF.');
+                    }
+                  },
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                  label: const Text('PDF'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: bill.outstanding <= 0
-                      ? null
-                      : () async {
-                          await Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => PaymentScreen(bill: bill)));
-                          _load();
-                        },
-                  icon: const Icon(Icons.payments_outlined),
-                  label: const Text('Record payment'),
+                  onPressed: () async {
+                    try {
+                      await ShareService.shareBillImage(bill);
+                    } catch (_) {
+                      _snack('Could not share image.');
+                    }
+                  },
+                  icon: const Icon(Icons.image_outlined),
+                  label: const Text('Image'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    final ok = await ShareService.whatsAppBill(bill);
+                    if (!ok) _snack('Could not open WhatsApp.');
+                  },
+                  icon: const Icon(Icons.send, size: 18),
+                  label: const Text('WhatsApp'),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: bill.outstanding <= 0
+                  ? null
+                  : () async {
+                      await Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => PaymentScreen(bill: bill)));
+                      _load();
+                    },
+              icon: const Icon(Icons.payments_outlined),
+              label: const Text('Record payment'),
+            ),
           ),
           const SizedBox(height: 20),
           // ------- Internal records: paid / outstanding / payments -------

@@ -14,6 +14,12 @@ class DBHelper {
     return _db!;
   }
 
+  /// Closes the database (used before restoring a backup file).
+  Future<void> close() async {
+    await _db?.close();
+    _db = null;
+  }
+
   Future<Database> _init() async {
     final dbPath = join(await getDatabasesPath(), 'hoodas_homes.db');
     return openDatabase(dbPath, version: 1, onCreate: _onCreate);
@@ -294,6 +300,13 @@ class DBHelper {
     final d = await db;
     final rows = await d.query('payments',
         where: 'bill_id = ?', whereArgs: [billId], orderBy: 'id DESC');
+    return rows.map(Payment.fromMap).toList();
+  }
+
+  Future<List<Payment>> getPaymentsForRoom(int roomId) async {
+    final d = await db;
+    final rows = await d.query('payments',
+        where: 'room_id = ?', whereArgs: [roomId], orderBy: 'id DESC');
     return rows.map(Payment.fromMap).toList();
   }
 

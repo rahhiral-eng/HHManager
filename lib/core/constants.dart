@@ -14,6 +14,9 @@ class Fmt {
 
   static String money(num value) => '\u20B9${_money.format(value)}';
 
+  /// PDF-safe money (built-in PDF fonts don't include the rupee glyph).
+  static String moneyRs(num value) => 'Rs. ${_money.format(value)}';
+
   static String date(DateTime d) => DateFormat('dd MMM yyyy').format(d);
 
   static String monthKey(DateTime d) => DateFormat('yyyy-MM').format(d);

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'bills_screen.dart';
 import 'dashboard_screen.dart';
+import 'more_screen.dart';
 import 'reports_screen.dart';
 import 'rooms_screen.dart';
 
@@ -19,7 +21,9 @@ class _HomeShellState extends State<HomeShell> {
     final pages = [
       DashboardScreen(key: UniqueKey()),
       RoomsScreen(key: UniqueKey()),
+      BillsScreen(key: UniqueKey()),
       ReportsScreen(key: UniqueKey()),
+      MoreScreen(key: UniqueKey()),
     ];
 
     return Scaffold(
@@ -27,13 +31,18 @@ class _HomeShellState extends State<HomeShell> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _index,
         onTap: (i) => setState(() => _index = i),
+        type: BottomNavigationBarType.fixed,
         items: const [
           BottomNavigationBarItem(
               icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
           BottomNavigationBarItem(
               icon: Icon(Icons.meeting_room_outlined), label: 'Rooms'),
           BottomNavigationBarItem(
+              icon: Icon(Icons.receipt_long_outlined), label: 'Bills'),
+          BottomNavigationBarItem(
               icon: Icon(Icons.bar_chart_outlined), label: 'Reports'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.more_horiz), label: 'More'),
         ],
       ),
     );

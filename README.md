@@ -1,40 +1,28 @@
-# Hooda's Homes Manager (v1.0)
+# Hooda's Homes Manager (v1.2)
 
-Rent and electricity billing app for Hooda's Homes — built with Flutter, Material 3, and a premium Black & Gold theme. Works 100% offline using SQLite.
+Rent and electricity billing app for Hooda's Homes — Flutter, Material 3, premium Black & Gold. Works 100% offline using SQLite.
 
-## What's included (Sprint 1-3)
+## New in v1.2
 
-- **Dashboard** — room stats, expected/collected/pending amounts, and a monthly workspace showing each room's status (Reading pending → Bill generated → Payment pending / Partially paid / Paid).
-- **Rooms** — add/edit rooms, each with its own basic rent and electricity rate, security deposit, notes, opening meter reading and opening balance.
-- **Tenant history** — changing a tenant automatically archives the old one.
-- **Meter readings** — enter only the current reading; units, electricity charges, and total due (including carried-forward balance) are calculated automatically. If the reading is lower than the previous one, the app asks whether the meter was **replaced**, **reset**, or the entry was **wrong**, and calculates units correctly.
-- **Bills** — locked at generation (future rate changes never alter old bills). Bill numbers follow `HH-YYYY-000001`. The tenant-facing bill never shows the rate per unit, amount paid, or balance after payment.
-- **WhatsApp sharing** — one tap opens WhatsApp with the full bill text prefilled, addressed to the tenant's number.
-- **Payments** — partial or full, with Cash / UPI / Bank modes, date, and remarks. Room balances update automatically.
-- **Reports** — month-by-month billed/collected/electricity totals and a pending-rent list.
+- **Tabbed Room Details** — Overview / History / Payments / Profile, matching the design mockup.
+- **Bills tab** — monthly bill list with per-bill WhatsApp send, plus a **"Send all bills"** stepper that walks through each tenant one tap at a time.
+- **Enter all readings in one screen** — type this month's readings for every occupied room, generate every bill in one tap.
+- **PDF & Image bill sharing** — each bill can be shared as a branded PDF or a rendered PNG image, via WhatsApp, email, Drive, or any share target.
+- **Statements** — from a room's Profile tab, share a 3/6/12-month statement PDF listing bills and payments.
+- **Mark room vacant** — moves the current tenant to history and marks the room vacant, from the Overview tab.
+- **Backup & Restore** — the More tab exports the whole database as a file (Google Drive, WhatsApp, etc. via the share sheet) and restores from a chosen file.
 
-## How to get the APK (no computer setup needed)
+## Everything from earlier versions is still here
 
-1. Create a free account on [github.com](https://github.com) if you don't have one.
-2. Create a **new repository** (e.g. `hoodas-homes-manager`). It can be private.
-3. Upload all the files in this folder to the repository (keep the folder structure, including the hidden `.github` folder).
-4. Go to the **Actions** tab of the repository. The **Build APK** workflow will start automatically (or press **Run workflow**).
-5. When it finishes (about 5–8 minutes), open the run and download the **HoodasHomesManager-v1.0** artifact — the APK is inside.
-6. Copy the APK to your phone and install it (allow "install from unknown sources" when asked).
+- Black & gold Material 3 UI with the real Hooda's Homes logo on splash, dashboard, and launcher icon.
+- Dashboard with This Month Collection hero, Pending/Expected cards, and a Rooms Overview donut chart.
+- Rooms tab with search + status-strip cards.
+- Meter readings with the meter-replaced / meter-reset / wrong-entry flow when the new reading is lower than the previous one.
+- Locked bills numbered HH-YYYY-000001; rate per unit, amount paid, and balance after payment are never shown to the tenant.
+- Payments in Cash / UPI / Bank, partial or full; room balance updates automatically.
 
-> The workflow runs `flutter create` on the server to generate the Android platform files, so this repo only needs to contain `lib/`, `pubspec.yaml`, and the workflow.
+## Roadmap
 
-## Building locally (optional)
-
-```bash
-flutter create --org com.hooda --project-name hoodas_homes_manager --platforms android .
-flutter pub get
-flutter build apk --release
-```
-
-## Roadmap (next sprints)
-
-- PDF & image bill generation
-- Backup / restore (export & import the database)
-- Fingerprint lock
-- UPI QR code on bills, Bluetooth printing, multiple properties
+- Google login + automatic Drive backup (needs a Firebase project and signing keys - a later sprint).
+- OCR: read multiple room readings from a photo of the register.
+- Fingerprint lock, UPI QR code on bills, Bluetooth printing.
