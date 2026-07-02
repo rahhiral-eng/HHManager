@@ -26,34 +26,74 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   Future<void> _restore() async {
+    final backups = await BackupService.listBackups();
+    if (!mounted) return;
+
+    if (backups.isEmpty) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('No backups found'),
+          content: const Text(
+              'There are no backups saved on this phone yet.\n\n'
+              'To restore a backup you received (e.g. from Google Drive or '
+              'WhatsApp), first save it into this app, then it will appear here. '
+              'For now, use "Export backup" to create one.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK')),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choose a backup to restore'),
+        children: [
+          for (final b in backups)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, b.path),
+              child: ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: Text(b.label, style: const TextStyle(fontSize: 13)),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null) return;
+
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Restore backup?'),
+        title: const Text('Restore this backup?'),
         content: const Text(
-            'This replaces ALL current data in the app with the data from '
-            'the backup file you select. This cannot be undone.\n\n'
-            'Tip: export a backup of the current data first.'),
+            'This replaces ALL current data with the data from the selected '
+            'backup. This cannot be undone.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Cancel')),
           ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Choose file')),
+              child: const Text('Restore')),
         ],
       ),
     );
     if (sure != true) return;
 
     setState(() => _busy = true);
-    final ok = await BackupService.restoreBackup();
+    final ok = await BackupService.restoreFrom(chosen);
     if (!mounted) return;
     setState(() => _busy = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(ok
-            ? 'Backup restored. Pull down to refresh, or reopen the app.'
-            : 'Restore cancelled.')));
+            ? 'Backup restored. Please close and reopen the app to see it.'
+            : 'Restore failed.')));
   }
 
   @override
@@ -104,7 +144,7 @@ class _MoreScreenState extends State<MoreScreen> {
                   leading: const Icon(Icons.settings_backup_restore),
                   title: const Text('Restore backup'),
                   subtitle: const Text(
-                    'Load data from a previously exported backup file.',
+                    'Restore data from a backup saved on this phone.',
                     style: TextStyle(
                         color: AppColors.textSecondary, fontSize: 12),
                   ),
