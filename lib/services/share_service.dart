@@ -2,12 +2,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
-import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/constants.dart';
 import '../models/models.dart';
+import 'image_service.dart';
 import 'pdf_service.dart';
 
 /// Sharing helpers: WhatsApp text, PDF bill, image bill, statements.
@@ -72,11 +72,9 @@ class ShareService {
     );
   }
 
-  /// Share the bill as an image (PNG rendered from the PDF).
+  /// Share the bill as an image (PNG drawn directly on a canvas).
   static Future<void> shareBillImage(Bill b) async {
-    final bytes = await PdfService.billPdf(b);
-    final page = await Printing.raster(bytes, pages: [0], dpi: 180).first;
-    final png = await page.toPng();
+    final png = await ImageService.billImage(b);
     final file = await _tempFile('${b.billNumber}.png', png);
     await Share.shareXFiles(
       [XFile(file.path, mimeType: 'image/png')],
