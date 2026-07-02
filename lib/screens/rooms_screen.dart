@@ -16,6 +16,8 @@ class RoomsScreen extends StatefulWidget {
 
 class _RoomsScreenState extends State<RoomsScreen> {
   List<Room> _rooms = const [];
+  Map<int, Bill> _monthBills = const {};
+  String _query = '';
   bool _loading = true;
 
   @override
@@ -26,11 +28,24 @@ class _RoomsScreenState extends State<RoomsScreen> {
 
   Future<void> _load() async {
     final rooms = await DBHelper.instance.getRooms();
+    final bills =
+        await DBHelper.instance.getBillsForMonth(Fmt.monthKey(DateTime.now()));
     if (!mounted) return;
     setState(() {
       _rooms = rooms;
+      _monthBills = {for (final b in bills) b.roomId: b};
       _loading = false;
     });
+  }
+
+  List<Room> get _filtered {
+    if (_query.trim().isEmpty) return _rooms;
+    final q = _query.toLowerCase();
+    return _rooms
+        .where((r) =>
+            r.roomNumber.toLowerCase().contains(q) ||
+            r.tenantName.toLowerCase().contains(q))
+        .toList();
   }
 
   @override
@@ -49,56 +64,156 @@ class _RoomsScreenState extends State<RoomsScreen> {
       body: _loading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.gold))
-          : _rooms.isEmpty
-              ? const Center(
-                  child: Text(
-                    'No rooms yet.\nTap "Add room" to create the first one.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary),
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+                  child: TextField(
+                    onChanged: (v) => setState(() => _query = v),
+                    decoration: const InputDecoration(
+                      hintText: 'Search room or tenant',
+                      hintStyle: TextStyle(color: AppColors.textSecondary),
+                      prefixIcon: Icon(Icons.search,
+                          color: AppColors.textSecondary),
+                    ),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.only(top: 8, bottom: 88),
-                  itemCount: _rooms.length,
-                  itemBuilder: (context, i) {
-                    final room = _rooms[i];
-                    return Card(
-                      child: ListTile(
-                        onTap: () async {
-                          await Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) =>
-                                  RoomDetailScreen(roomId: room.id!)));
-                          _load();
-                        },
-                        leading: CircleAvatar(
-                          backgroundColor: AppColors.background,
-                          child: Text(
-                            room.roomNumber,
-                            style: const TextStyle(
-                                color: AppColors.gold,
-                                fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        title:
-                            Text(room.isOccupied ? room.tenantName : 'Vacant'),
-                        subtitle: Text(
-                          'Rent ${Fmt.money(room.basicRent)}'
-                          '${room.balance > 0 ? '  •  Due ${Fmt.money(room.balance)}' : ''}',
-                          style: const TextStyle(
-                              color: AppColors.textSecondary, fontSize: 12),
-                        ),
-                        trailing: Icon(
-                          room.isOccupied
-                              ? Icons.person
-                              : Icons.door_front_door_outlined,
-                          color: room.isOccupied
-                              ? AppColors.gold
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                    );
-                  },
                 ),
+                Expanded(
+                  child: _filtered.isEmpty
+                      ? Center(
+                          child: Text(
+                            _rooms.isEmpty
+                                ? 'No rooms yet.\nTap "Add room" to create the first one.'
+                                : 'No rooms match your search.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: AppColors.textSecondary),
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.only(
+                              top: 4, bottom: 92, left: 14, right: 14),
+                          itemCount: _filtered.length,
+                          itemBuilder: (context, i) =>
+                              _roomTile(_filtered[i]),
+                        ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _roomTile(Room room) {
+    final bill = room.id == null ? null : _monthBills[room.id];
+
+    String statusText;
+    Color statusColor;
+    if (!room.isOccupied) {
+      statusText = 'VACANT';
+      statusColor = AppColors.textSecondary;
+    } else if (bill == null) {
+      statusText = 'READING';
+      statusColor = AppColors.warning;
+    } else if (bill.status == BillStatus.paid) {
+      statusText = 'PAID';
+      statusColor = AppColors.success;
+    } else if (bill.status == BillStatus.partial) {
+      statusText = 'PARTIAL';
+      statusColor = AppColors.warning;
+    } else {
+      statusText = 'DUE';
+      statusColor = AppColors.danger;
+    }
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => RoomDetailScreen(roomId: room.id!)));
+              _load();
+            },
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Container(width: 4, color: statusColor),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 13),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Room ${room.roomNumber}',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15)),
+                                const SizedBox(height: 3),
+                                Text(
+                                  room.isOccupied
+                                      ? room.tenantName
+                                      : 'Vacant',
+                                  style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 13),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 9, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: statusColor.withOpacity(0.16),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  statusText,
+                                  style: TextStyle(
+                                      color: statusColor,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                Fmt.money(
+                                    room.balance > 0 ? room.balance : 0),
+                                style: TextStyle(
+                                  color: room.balance > 0
+                                      ? AppColors.warning
+                                      : AppColors.textSecondary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

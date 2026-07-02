@@ -230,28 +230,92 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   }
 
   Widget _infoCard(Room room) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _row('Tenant', room.isOccupied ? room.tenantName : 'Vacant'),
-            if (room.tenantPhone.isNotEmpty) _row('Phone', room.tenantPhone),
-            _row('Basic rent', Fmt.money(room.basicRent)),
-            _row('Last meter reading', Fmt.reading(room.lastReading)),
-            if (room.securityDeposit > 0)
-              _row('Security deposit', Fmt.money(room.securityDeposit)),
-            _row(
-              'Outstanding balance',
-              Fmt.money(room.balance),
-              valueColor:
-                  room.balance > 0 ? AppColors.warning : AppColors.success,
+    final hasDue = room.balance > 0;
+    return Column(
+      children: [
+        // Gold header, like the mockup
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppColors.goldLight, AppColors.gold],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-            if (room.notes.isNotEmpty) _row('Notes', room.notes),
-          ],
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Room ${room.roomNumber}',
+                      style: const TextStyle(
+                        color: Colors.black,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      room.isOccupied ? room.tenantName : 'Vacant',
+                      style: TextStyle(
+                        color: Colors.black.withOpacity(0.75),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: hasDue ? AppColors.danger : AppColors.success,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  hasDue ? 'DUE' : 'CLEAR',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+        const SizedBox(height: 8),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (room.tenantPhone.isNotEmpty)
+                  _row('Phone', room.tenantPhone),
+                _row('Basic rent', Fmt.money(room.basicRent)),
+                _row('Last meter reading', Fmt.reading(room.lastReading)),
+                if (room.securityDeposit > 0)
+                  _row('Security deposit', Fmt.money(room.securityDeposit)),
+                _row(
+                  'Outstanding balance',
+                  Fmt.money(room.balance),
+                  valueColor:
+                      room.balance > 0 ? AppColors.warning : AppColors.success,
+                ),
+                if (room.notes.isNotEmpty) _row('Notes', room.notes),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

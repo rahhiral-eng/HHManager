@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../core/constants.dart';
 import '../theme/app_theme.dart';
 import 'home_shell.dart';
 
@@ -13,11 +12,17 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
   @override
   void initState() {
     super.initState();
-    Timer(const Duration(seconds: 2), () {
+    _controller = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 900))
+      ..forward();
+    Timer(const Duration(milliseconds: 2200), () {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const HomeShell()),
@@ -26,41 +31,33 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.black,
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.gold, width: 2),
+        child: FadeTransition(
+          opacity: CurvedAnimation(parent: _controller, curve: Curves.easeIn),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset('assets/logo.png', width: 260),
+              const SizedBox(height: 28),
+              const SizedBox(
+                width: 120,
+                child: LinearProgressIndicator(
+                  color: AppColors.gold,
+                  backgroundColor: AppColors.card,
+                  minHeight: 2,
+                ),
               ),
-              child: const Icon(Icons.home_work_outlined,
-                  size: 64, color: AppColors.gold),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              Property.name,
-              style: TextStyle(
-                color: AppColors.gold,
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.2,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'MANAGER',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 14,
-                letterSpacing: 6,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

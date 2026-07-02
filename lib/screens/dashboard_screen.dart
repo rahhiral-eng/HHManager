@@ -4,9 +4,10 @@ import '../core/constants.dart';
 import '../database/db_helper.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
-import '../widgets/stat_card.dart';
+import '../widgets/donut_chart.dart';
 import 'reading_entry_screen.dart';
 import 'room_detail_screen.dart';
+import 'room_form_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -43,10 +44,50 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
+  ({int paid, int partial, int due, int vacant, int pendingReading}) _counts() {
+    int paid = 0, partial = 0, due = 0, vacant = 0, pendingReading = 0;
+    for (final room in _rooms) {
+      if (!room.isOccupied) {
+        vacant++;
+        continue;
+      }
+      final bill = room.id == null ? null : _monthBills[room.id];
+      if (bill == null) {
+        pendingReading++;
+        due++;
+      } else if (bill.status == BillStatus.paid) {
+        paid++;
+      } else if (bill.status == BillStatus.partial) {
+        partial++;
+      } else {
+        due++;
+      }
+    }
+    return (
+      paid: paid,
+      partial: partial,
+      due: due,
+      vacant: vacant,
+      pendingReading: pendingReading
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(Property.name)),
+      appBar: AppBar(
+        titleSpacing: 12,
+        title: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset('assets/logo.png', width: 34, height: 34),
+            ),
+            const SizedBox(width: 10),
+            const Text(Property.name),
+          ],
+        ),
+      ),
       body: _loading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.gold))
@@ -54,80 +95,222 @@ class _DashboardScreenState extends State<DashboardScreen> {
               color: AppColors.gold,
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 children: [
-                  _statGrid(),
+                  _collectionHero(),
+                  const SizedBox(height: 10),
+                  _pendingExpectedRow(),
                   const SizedBox(height: 18),
-                  Text(
-                    Fmt.monthLabel(_monthKey),
-                    style: const TextStyle(
-                      color: AppColors.gold,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  _roomsOverview(),
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        Fmt.monthLabel(_monthKey),
+                        style: const TextStyle(
+                          color: AppColors.gold,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () async {
+                          await Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => const RoomFormScreen()));
+                          _load();
+                        },
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Add room'),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Monthly workspace',
-                    style: TextStyle(
-                        color: AppColors.textSecondary, fontSize: 12),
-                  ),
-                  const SizedBox(height: 8),
                   if (_rooms.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 40),
                       child: Center(
                         child: Text(
-                          'No rooms yet. Add rooms from the Rooms tab.',
+                          'No rooms yet. Tap "Add room" to begin.',
                           style: TextStyle(color: AppColors.textSecondary),
                         ),
                       ),
                     )
                   else
                     ..._rooms.map(_roomTile),
+                  const SizedBox(height: 20),
                 ],
               ),
             ),
     );
   }
 
-  Widget _statGrid() {
-    double s(String k) => _stats[k] ?? 0;
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 1.1,
+  Widget _collectionHero() {
+    final collected = _stats['collected'] ?? 0;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF20180A), Color(0xFF141414)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.gold.withOpacity(0.55)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'This Month Collection',
+                  style: TextStyle(
+                      color: AppColors.textSecondary, fontSize: 13),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  Fmt.money(collected),
+                  style: const TextStyle(
+                    color: AppColors.gold,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: const BoxDecoration(
+              color: AppColors.gold,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.trending_up, color: Colors.black),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pendingExpectedRow() {
+    Widget cell(String label, double value, {Color? color}) {
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.cardBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 12)),
+              const SizedBox(height: 6),
+              FittedBox(
+                child: Text(
+                  Fmt.money(value),
+                  style: TextStyle(
+                    color: color ?? AppColors.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Row(
       children: [
-        StatCard(
-            label: 'Rooms',
-            value: s('totalRooms').toInt().toString(),
-            icon: Icons.meeting_room_outlined),
-        StatCard(
-            label: 'Occupied',
-            value: s('occupied').toInt().toString(),
-            icon: Icons.person_outline),
-        StatCard(
-            label: 'Vacant',
-            value: s('vacant').toInt().toString(),
-            icon: Icons.door_front_door_outlined),
-        StatCard(
-            label: 'Expected',
-            value: Fmt.money(s('expected')),
-            icon: Icons.request_quote_outlined),
-        StatCard(
-            label: 'Collected',
-            value: Fmt.money(s('collected')),
-            icon: Icons.savings_outlined,
-            valueColor: AppColors.success),
-        StatCard(
-            label: 'Pending',
-            value: Fmt.money(s('pending')),
-            icon: Icons.hourglass_bottom_outlined,
-            valueColor: AppColors.warning),
+        cell('Pending Collection', _stats['pending'] ?? 0,
+            color: AppColors.warning),
+        const SizedBox(width: 10),
+        cell('Expected This Month', _stats['expected'] ?? 0),
       ],
+    );
+  }
+
+  Widget _roomsOverview() {
+    final c = _counts();
+    Widget legend(Color color, String label, int count) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(label,
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 13)),
+            ),
+            Text('$count',
+                style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700)),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Rooms Overview',
+            style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              DonutChart(
+                size: 130,
+                centerTop: '${_rooms.length}',
+                centerBottom: 'rooms',
+                slices: [
+                  DonutSlice(c.paid.toDouble(), AppColors.success, 'Paid'),
+                  DonutSlice(
+                      c.partial.toDouble(), AppColors.warning, 'Partial'),
+                  DonutSlice(c.due.toDouble(), AppColors.danger, 'Due'),
+                  DonutSlice(c.vacant.toDouble(), AppColors.textSecondary,
+                      'Vacant'),
+                ],
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  children: [
+                    legend(AppColors.success, 'Paid', c.paid),
+                    legend(AppColors.warning, 'Partial', c.partial),
+                    legend(AppColors.danger, 'Due', c.due),
+                    legend(AppColors.textSecondary, 'Vacant', c.vacant),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -137,60 +320,122 @@ class _DashboardScreenState extends State<DashboardScreen> {
     String statusText;
     Color statusColor;
     if (!room.isOccupied) {
-      statusText = 'Vacant';
+      statusText = 'VACANT';
       statusColor = AppColors.textSecondary;
     } else if (bill == null) {
-      statusText = 'Reading pending';
+      statusText = 'READING';
       statusColor = AppColors.warning;
     } else if (bill.status == BillStatus.paid) {
-      statusText = 'Paid';
+      statusText = 'PAID';
       statusColor = AppColors.success;
     } else if (bill.status == BillStatus.partial) {
-      statusText = 'Partially paid';
+      statusText = 'PARTIAL';
       statusColor = AppColors.warning;
     } else {
-      statusText = 'Payment pending';
+      statusText = 'DUE';
       statusColor = AppColors.danger;
     }
 
-    return Card(
-      child: ListTile(
-        onTap: () async {
-          await Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => RoomDetailScreen(roomId: room.id!)));
-          _load();
-        },
-        leading: CircleAvatar(
-          backgroundColor: AppColors.background,
-          child: Text(
-            room.roomNumber,
-            style: const TextStyle(
-                color: AppColors.gold, fontWeight: FontWeight.w700),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => RoomDetailScreen(roomId: room.id!)));
+              _load();
+            },
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Container(width: 4, color: statusColor),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Room ${room.roomNumber}',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  room.isOccupied ? room.tenantName : 'Vacant',
+                                  style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 13),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 9, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: statusColor.withOpacity(0.16),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  statusText,
+                                  style: TextStyle(
+                                      color: statusColor,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                Fmt.money(room.balance > 0 ? room.balance : 0),
+                                style: TextStyle(
+                                  color: room.balance > 0
+                                      ? AppColors.warning
+                                      : AppColors.textSecondary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (room.isOccupied && bill == null)
+                            IconButton(
+                              tooltip: 'Enter reading',
+                              icon: const Icon(Icons.speed_outlined,
+                                  color: AppColors.gold),
+                              onPressed: () async {
+                                await Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                        builder: (_) =>
+                                            ReadingEntryScreen(room: room)));
+                                _load();
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-        title: Text(room.isOccupied ? room.tenantName : 'Vacant'),
-        subtitle: Text(
-          statusText,
-          style: TextStyle(color: statusColor, fontSize: 12),
-        ),
-        trailing: room.isOccupied && bill == null
-            ? IconButton(
-                tooltip: 'Enter reading',
-                icon: const Icon(Icons.speed_outlined, color: AppColors.gold),
-                onPressed: () async {
-                  await Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => ReadingEntryScreen(room: room)));
-                  _load();
-                },
-              )
-            : (room.balance > 0
-                ? Text(
-                    Fmt.money(room.balance),
-                    style: const TextStyle(
-                        color: AppColors.warning,
-                        fontWeight: FontWeight.w600),
-                  )
-                : null),
       ),
     );
   }
