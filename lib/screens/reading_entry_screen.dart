@@ -1,0 +1,295 @@
+import 'package:flutter/material.dart';
+
+import '../core/constants.dart';
+import '../database/db_helper.dart';
+import '../models/models.dart';
+import '../theme/app_theme.dart';
+import 'bill_detail_screen.dart';
+
+/// PRD sections 9-11: enter only the current reading; the app knows the
+/// previous reading. Handles meter replacement / reset / wrong entry when
+/// the new reading is lower than the previous one.
+class ReadingEntryScreen extends StatefulWidget {
+  final Room room;
+  const ReadingEntryScreen({super.key, required this.room});
+
+  @override
+  State<ReadingEntryScreen> createState() => _ReadingEntryScreenState();
+}
+
+class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
+  final _currentC = TextEditingController();
+  final _oldFinalC = TextEditingController();
+  final _newStartC = TextEditingController(text: '0');
+
+  // 'normal' | 'replaced' | 'reset'
+  String _mode = 'normal';
+  bool _saving = false;
+
+  Room get room => widget.room;
+
+  double? get _current => double.tryParse(_currentC.text.trim());
+
+  double? get _units {
+    final current = _current;
+    if (current == null) return null;
+
+    switch (_mode) {
+      case 'replaced':
+        final oldFinal = double.tryParse(_oldFinalC.text.trim());
+        final newStart = double.tryParse(_newStartC.text.trim());
+        if (oldFinal == null || newStart == null) return null;
+        final u = (oldFinal - room.lastReading) + (current - newStart);
+        return u < 0 ? null : u;
+      case 'reset':
+        final newStart = double.tryParse(_newStartC.text.trim());
+        if (newStart == null) return null;
+        final u = current - newStart;
+        return u < 0 ? null : u;
+      default:
+        final u = current - room.lastReading;
+        return u < 0 ? null : u;
+    }
+  }
+
+  String get _meterNote {
+    switch (_mode) {
+      case 'replaced':
+        return 'Meter replaced. Old meter final: ${_oldFinalC.text.trim()}, '
+            'new meter start: ${_newStartC.text.trim()}.';
+      case 'reset':
+        return 'Meter reset. Counting from: ${_newStartC.text.trim()}.';
+      default:
+        return '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _currentC.dispose();
+    _oldFinalC.dispose();
+    _newStartC.dispose();
+    super.dispose();
+  }
+
+  Future<void> _askLowerReadingReason() async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Reading is lower than previous'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'replaced'),
+            child: const ListTile(
+                leading: Icon(Icons.swap_horiz), title: Text('Meter replaced')),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'reset'),
+            child: const ListTile(
+                leading: Icon(Icons.restart_alt), title: Text('Meter reset')),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'wrong'),
+            child: const ListTile(
+                leading: Icon(Icons.backspace_outlined),
+                title: Text('Wrong entry - re-enter')),
+          ),
+        ],
+      ),
+    );
+
+    if (choice == 'replaced' || choice == 'reset') {
+      setState(() => _mode = choice!);
+    } else {
+      setState(() {
+        _mode = 'normal';
+        _currentC.clear();
+      });
+    }
+  }
+
+  Future<void> _generateBill() async {
+    final current = _current;
+    final units = _units;
+    if (current == null) {
+      _snack('Enter the current meter reading.');
+      return;
+    }
+    if (_mode == 'normal' && current < room.lastReading) {
+      await _askLowerReadingReason();
+      return;
+    }
+    if (units == null) {
+      _snack('Check the meter figures - units could not be calculated.');
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Generate bill?'),
+        content: Text(
+          'Total due will be ${Fmt.money(room.basicRent + units * room.ratePerUnit + room.balance)}. '
+          'Once generated, the bill is locked and cannot be changed.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Generate bill')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _saving = true);
+    final bill = await DBHelper.instance.generateBill(
+      room: room,
+      currentReading: current,
+      units: units,
+      meterNote: _meterNote,
+    );
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+        builder: (_) => BillDetailScreen(billId: bill.id!)));
+  }
+
+  void _snack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final units = _units;
+    final electricity = units == null ? null : units * room.ratePerUnit;
+    final total =
+        electricity == null ? null : room.basicRent + electricity + room.balance;
+
+    return Scaffold(
+      appBar: AppBar(title: Text('Reading - Room ${room.roomNumber}')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Tenant: ${room.tenantName}',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Previous reading: ${Fmt.reading(room.lastReading)}',
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                  if (room.balance > 0)
+                    Text(
+                      'Previous balance: ${Fmt.money(room.balance)}',
+                      style: const TextStyle(color: AppColors.warning),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _currentC,
+            keyboardType: TextInputType.number,
+            decoration:
+                const InputDecoration(labelText: 'Current meter reading'),
+            onChanged: (_) => setState(() {}),
+          ),
+          if (_mode == 'replaced') ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _oldFinalC,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                  labelText: 'Old meter - final reading'),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _newStartC,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                  labelText: 'New meter - starting reading'),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+          if (_mode == 'reset') ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _newStartC,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                  labelText: 'Reading at reset (count units from here)'),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+          if (_mode != 'normal')
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: TextButton.icon(
+                onPressed: () => setState(() => _mode = 'normal'),
+                icon: const Icon(Icons.undo, size: 18),
+                label: const Text('Back to normal reading'),
+              ),
+            ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                children: [
+                  _previewRow('Units consumed',
+                      units == null ? '-' : Fmt.reading(units)),
+                  _previewRow('Electricity charges',
+                      electricity == null ? '-' : Fmt.money(electricity)),
+                  _previewRow('Basic rent', Fmt.money(room.basicRent)),
+                  _previewRow('Previous balance', Fmt.money(room.balance)),
+                  const Divider(),
+                  _previewRow(
+                    'TOTAL DUE',
+                    total == null ? '-' : Fmt.money(total),
+                    bold: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: _saving ? null : _generateBill,
+            icon: const Icon(Icons.receipt_long_outlined),
+            label: Text(_saving ? 'Generating...' : 'Generate bill'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _previewRow(String label, String value, {bool bold = false}) {
+    final style = TextStyle(
+      color: bold ? AppColors.gold : AppColors.textPrimary,
+      fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+      fontSize: bold ? 16 : 14,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label,
+              style: bold
+                  ? style
+                  : const TextStyle(color: AppColors.textSecondary)),
+          Text(value, style: style),
+        ],
+      ),
+    );
+  }
+}
