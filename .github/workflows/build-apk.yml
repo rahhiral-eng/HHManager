@@ -27,39 +27,6 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --org com.hooda --project-name hoodas_homes_manager --platforms android .
 
-      - name: Bump compileSdk and targetSdk to 36
-        run: |
-          python3 <<'PY'
-          import re, os, sys
-          candidates = ['android/app/build.gradle.kts', 'android/app/build.gradle']
-          patched = False
-          for path in candidates:
-              if not os.path.exists(path):
-                  continue
-              with open(path, 'r') as f:
-                  src = f.read()
-              orig = src
-              src = re.sub(r'compileSdk\s*=?\s*flutter\.compileSdk(Version)?', 'compileSdk = 36', src)
-              src = re.sub(r'compileSdk\s*=?\s*\d+', 'compileSdk = 36', src)
-              src = re.sub(r'targetSdk\s*=?\s*flutter\.targetSdk(Version)?', 'targetSdk = 36', src)
-              src = re.sub(r'targetSdk\s*=?\s*\d+', 'targetSdk = 36', src)
-              if src != orig:
-                  with open(path, 'w') as f:
-                      f.write(src)
-                  print(f'--- patched {path} ---')
-                  print(src)
-                  patched = True
-                  break
-          if not patched:
-              print('!!! could not patch compileSdk - dumping candidates:')
-              for path in candidates:
-                  if os.path.exists(path):
-                      print(f'--- {path} ---')
-                      with open(path) as f:
-                          print(f.read())
-              sys.exit(1)
-          PY
-
       - name: Get dependencies
         run: flutter pub get
 
