@@ -8,30 +8,33 @@ import '../core/constants.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 
-/// Renders a branded bill as a PNG by drawing it on a Canvas. This avoids
-/// the `printing` package (and its high-SDK Android dependencies) entirely.
+/// Renders a branded bill as a PNG by drawing it on a Canvas, matching the
+/// approved dark mockup (logo + ROOM NO. box, gold total bar). No `printing`
+/// dependency is used.
 class ImageService {
   static ui.Image? _logoCache;
 
   static Future<ui.Image> _logo() async {
     if (_logoCache != null) return _logoCache!;
     final data = await rootBundle.load('assets/logo.png');
-    final codec =
-        await ui.instantiateImageCodec(data.buffer.asUint8List());
+    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
     final frame = await codec.getNextFrame();
     _logoCache = frame.image;
     return _logoCache!;
   }
 
-  static const double _w = 1080; // output width in px
+  static const double _w = 1080;
 
   static Future<Uint8List> billImage(Bill b) async {
     final logo = await _logo();
-
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
 
-    // Rows shown on the tenant-facing bill (no rate, no paid, no balance-after)
+    const pad = 44.0;
+    const gold = AppColors.gold;
+    const cardBg = Color(0xFF141414);
+    const rowLabel = Color(0xFFBDBDBD);
+
     final rows = <(String, String)>[
       ('Basic Rent', Fmt.money(b.basicRent)),
       ('Previous Meter Reading', Fmt.reading(b.previousReading)),
@@ -41,112 +44,129 @@ class ImageService {
       ('Previous Balance', Fmt.money(b.previousBalance)),
     ];
 
-    // Compute total height
-    const pad = 48.0;
-    double y = 0;
-    final double headerH = 220;
-    final double metaH = 150;
-    final double rowsH = rows.length * 58 + 20;
-    final double totalBarH = 110;
-    final double footerH = 120;
-    final double height =
-        headerH + metaH + rowsH + totalBarH + footerH + pad;
+    // ---- measure ----
+    const headerH = 200.0;
+    const rowH = 62.0;
+    final rowsBlockH = rows.length * rowH;
+    const totalBarH = 100.0;
+    const footerH = 90.0;
+    final height = pad + headerH + rowsBlockH + 30 + totalBarH + footerH + pad;
 
-    final bg = Paint()..color = const Color(0xFF121212);
-    canvas.drawRect(Rect.fromLTWH(0, 0, _w, height), bg);
+    // ---- background ----
+    canvas.drawRect(
+        Rect.fromLTWH(0, 0, _w, height), Paint()..color = const Color(0xFF0B0B0B));
+    // subtle gold frame
+    final frame = Paint()
+      ..color = gold.withOpacity(0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(14, 14, _w - 28, height - 28),
+            const Radius.circular(20)),
+        frame);
 
-    // Gold top border
-    final gold = Paint()..color = AppColors.gold;
-    canvas.drawRect(Rect.fromLTWH(0, 0, _w, 10), gold);
+    double y = pad + 8;
 
-    // Logo
-    y = 40;
-    final logoSize = 130.0;
-    final src = Rect.fromLTWH(
-        0, 0, logo.width.toDouble(), logo.height.toDouble());
-    final dst = Rect.fromLTWH(pad, y, logoSize, logoSize);
-    canvas.drawImageRect(logo, src, dst, Paint());
-
-    // Property name + address (right of logo)
+    // ---- logo + name ----
+    final logoSize = 110.0;
+    canvas.drawImageRect(
+      logo,
+      Rect.fromLTWH(0, 0, logo.width.toDouble(), logo.height.toDouble()),
+      Rect.fromLTWH(pad, y, logoSize, logoSize),
+      Paint(),
+    );
     _text(canvas, Property.name.toUpperCase(),
-        offset: Offset(pad + logoSize + 24, y + 8),
-        size: 40, color: AppColors.gold, weight: FontWeight.w800);
-    _text(canvas, Property.address,
-        offset: Offset(pad + logoSize + 24, y + 62),
-        size: 22, color: AppColors.textSecondary, maxWidth: 620);
-    _text(canvas, Property.phone,
-        offset: Offset(pad + logoSize + 24, y + 100),
-        size: 22, color: AppColors.textSecondary);
+        offset: Offset(pad + logoSize + 20, y + 16),
+        size: 38, color: gold, weight: FontWeight.w800);
+    _text(canvas, 'COMFORT. TRUST. HOME.',
+        offset: Offset(pad + logoSize + 22, y + 66),
+        size: 18, color: rowLabel, letterSpacing: 2);
 
-    // "RENT BILL" title
-    y += headerH - 40;
+    // ---- ROOM NO. box (right) ----
+    final boxW = 150.0, boxH = 120.0;
+    final boxRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(_w - pad - boxW, y, boxW, boxH),
+        const Radius.circular(12));
+    canvas.drawRRect(boxRect, Paint()..color = gold);
+    _text(canvas, 'ROOM NO.',
+        offset: Offset(_w - pad - boxW, y + 14), size: 18,
+        color: Colors.black, weight: FontWeight.w700,
+        maxWidth: boxW, center: true);
+    _text(canvas, b.roomNumber,
+        offset: Offset(_w - pad - boxW, y + 36), size: 52,
+        color: Colors.black, weight: FontWeight.w900,
+        maxWidth: boxW, center: true);
+
+    y += logoSize + 24;
+
+    // ---- RENT BILL title + meta ----
     _text(canvas, 'RENT BILL',
-        offset: Offset(pad, y), size: 34, color: Colors.white,
+        offset: Offset(pad, y), size: 40, color: Colors.white,
         weight: FontWeight.w800);
-    _text(canvas, Fmt.monthLabel(b.monthKey),
-        offset: Offset(pad, y + 44), size: 24,
-        color: AppColors.textSecondary);
+    y += 60;
+    _text(canvas, 'Bill No:   ${b.billNumber}',
+        offset: Offset(pad, y), size: 24, color: rowLabel);
+    _text(canvas, 'Tenant',
+        offset: Offset(_w - pad - 260, y - 30), size: 20, color: rowLabel,
+        maxWidth: 260, alignRight: true);
+    _text(canvas, b.tenantName,
+        offset: Offset(_w - pad - 260, y), size: 26, color: Colors.white,
+        weight: FontWeight.w700, maxWidth: 260, alignRight: true);
+    y += 36;
+    _text(canvas, 'Date:      ${Fmt.date(DateTime.parse(b.billDate))}',
+        offset: Offset(pad, y), size: 24, color: rowLabel);
+    y += 36;
+    _text(canvas, 'Month:    ${Fmt.monthLabel(b.monthKey)}',
+        offset: Offset(pad, y), size: 24, color: rowLabel);
 
-    // Bill no / date (right aligned block)
-    _text(canvas, 'Bill No: ${b.billNumber}',
-        offset: Offset(_w - pad - 380, y), size: 22,
-        color: AppColors.textSecondary, maxWidth: 380);
-    _text(canvas, 'Date: ${Fmt.date(DateTime.parse(b.billDate))}',
-        offset: Offset(_w - pad - 380, y + 34), size: 22,
-        color: AppColors.textSecondary, maxWidth: 380);
+    // ---- line items card ----
+    y += 54;
+    final cardTop = y;
+    final cardRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(pad, cardTop, _w - pad * 2, rowsBlockH),
+        const Radius.circular(12));
+    canvas.drawRRect(cardRect, Paint()..color = cardBg);
 
-    // Tenant / room band
-    y += 100;
-    final band = Paint()..color = const Color(0xFF20180A);
-    final bandRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(pad, y, _w - pad * 2, 60),
-        const Radius.circular(10));
-    canvas.drawRRect(bandRect, band);
-    _text(canvas, 'Tenant: ${b.tenantName}',
-        offset: Offset(pad + 20, y + 14), size: 26, color: Colors.white,
-        weight: FontWeight.w700);
-    _text(canvas, 'Room: ${b.roomNumber}',
-        offset: Offset(_w - pad - 220, y + 14), size: 26,
-        color: AppColors.gold, weight: FontWeight.w700, maxWidth: 200);
-
-    // Line items
-    y += 90;
+    double ry = cardTop + 16;
     for (final r in rows) {
       _text(canvas, r.$1,
-          offset: Offset(pad, y), size: 26,
-          color: AppColors.textSecondary);
+          offset: Offset(pad + 22, ry), size: 25, color: rowLabel);
       _text(canvas, r.$2,
-          offset: Offset(_w - pad - 400, y), size: 26, color: Colors.white,
-          weight: FontWeight.w600, maxWidth: 400, alignRight: true);
-      // divider
-      final div = Paint()
-        ..color = const Color(0xFF2A2A2A)
-        ..strokeWidth = 1;
-      canvas.drawLine(
-          Offset(pad, y + 44), Offset(_w - pad, y + 44), div);
-      y += 58;
+          offset: Offset(_w - pad - 400 - 22, ry), size: 25,
+          color: Colors.white, weight: FontWeight.w600,
+          maxWidth: 400, alignRight: true);
+      ry += rowH;
+      if (r != rows.last) {
+        final div = Paint()
+          ..color = const Color(0xFF2A2A2A)
+          ..strokeWidth = 1;
+        canvas.drawLine(Offset(pad + 22, ry - 14),
+            Offset(_w - pad - 22, ry - 14), div);
+      }
     }
 
-    // Total bar
-    y += 10;
+    // ---- total bar ----
+    y = cardTop + rowsBlockH + 30;
     final totalRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(pad, y, _w - pad * 2, 80),
-        const Radius.circular(10));
-    canvas.drawRRect(totalRect, gold);
+        Rect.fromLTWH(pad, y, _w - pad * 2, totalBarH),
+        const Radius.circular(12));
+    canvas.drawRRect(totalRect, Paint()..color = gold);
     _text(canvas, 'TOTAL AMOUNT DUE',
-        offset: Offset(pad + 24, y + 22), size: 30, color: Colors.black,
+        offset: Offset(pad + 24, y + 32), size: 30, color: Colors.black,
         weight: FontWeight.w800);
     _text(canvas, Fmt.money(b.totalDue),
-        offset: Offset(_w - pad - 400, y + 20), size: 34, color: Colors.black,
-        weight: FontWeight.w800, maxWidth: 376, alignRight: true);
+        offset: Offset(_w - pad - 420, y + 26), size: 40, color: Colors.black,
+        weight: FontWeight.w900, maxWidth: 396, alignRight: true);
 
-    // Footer
-    y += 120;
-    _text(canvas, 'Please pay at the earliest.',
-        offset: Offset(pad, y), size: 22, color: AppColors.textSecondary);
+    // ---- footer ----
+    y += totalBarH + 26;
+    _text(canvas, 'Please pay before the due date.',
+        offset: Offset(pad, y), size: 22, color: rowLabel);
     _text(canvas, 'Thank You!',
-        offset: Offset(_w - pad - 240, y), size: 26, color: AppColors.gold,
-        weight: FontWeight.w700, maxWidth: 240, alignRight: true);
+        offset: Offset(_w - pad - 260, y - 4), size: 28, color: gold,
+        weight: FontWeight.w700, maxWidth: 260, alignRight: true,
+        italic: true);
 
     final picture = recorder.endRecording();
     final img = await picture.toImage(_w.toInt(), height.toInt());
@@ -161,19 +181,35 @@ class ImageService {
     required double size,
     required Color color,
     FontWeight weight = FontWeight.normal,
-    double maxWidth = 900,
+    double maxWidth = 1000,
     bool alignRight = false,
+    bool center = false,
+    bool italic = false,
+    double letterSpacing = 0,
   }) {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: color, fontSize: size, fontWeight: weight),
+        style: TextStyle(
+          color: color,
+          fontSize: size,
+          fontWeight: weight,
+          letterSpacing: letterSpacing,
+          fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+        ),
       ),
       textDirection: TextDirection.ltr,
-      textAlign: alignRight ? TextAlign.right : TextAlign.left,
+      textAlign: center
+          ? TextAlign.center
+          : (alignRight ? TextAlign.right : TextAlign.left),
     );
     tp.layout(maxWidth: maxWidth);
-    final dx = alignRight ? offset.dx + (maxWidth - tp.width) : offset.dx;
+    double dx = offset.dx;
+    if (center) {
+      dx = offset.dx + (maxWidth - tp.width) / 2;
+    } else if (alignRight) {
+      dx = offset.dx + (maxWidth - tp.width);
+    }
     tp.paint(canvas, Offset(dx, offset.dy));
   }
 }

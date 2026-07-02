@@ -7,7 +7,6 @@ import '../theme/app_theme.dart';
 import '../widgets/donut_chart.dart';
 import 'reading_entry_screen.dart';
 import 'room_detail_screen.dart';
-import 'room_form_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -103,34 +102,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: 18),
                   _roomsOverview(),
                   const SizedBox(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        Fmt.monthLabel(_monthKey),
-                        style: const TextStyle(
-                          color: AppColors.gold,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () async {
-                          await Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => const RoomFormScreen()));
-                          _load();
-                        },
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Add room'),
-                      ),
-                    ],
+                  Text(
+                    Fmt.monthLabel(_monthKey),
+                    style: const TextStyle(
+                      color: AppColors.gold,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
+                  const SizedBox(height: 6),
                   if (_rooms.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 40),
                       child: Center(
                         child: Text(
-                          'No rooms yet. Tap "Add room" to begin.',
+                          'No rooms yet. Add rooms from the Rooms tab.',
                           style: TextStyle(color: AppColors.textSecondary),
                         ),
                       ),
@@ -314,6 +300,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  /// Amount to display on the dashboard room tile. When a bill exists for the
+  /// month, show the bill's total (stays visible even after PAID, per request);
+  /// otherwise fall back to the room's outstanding balance.
+  String _amountLabel(Room room, Bill? bill) {
+    if (bill != null) return Fmt.money(bill.totalDue);
+    return Fmt.money(room.balance > 0 ? room.balance : 0);
+  }
+
   Widget _roomTile(Room room) {
     final bill = room.id == null ? null : _monthBills[room.id];
 
@@ -403,11 +397,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                               const SizedBox(height: 5),
                               Text(
-                                Fmt.money(room.balance > 0 ? room.balance : 0),
+                                _amountLabel(room, bill),
                                 style: TextStyle(
-                                  color: room.balance > 0
-                                      ? AppColors.warning
-                                      : AppColors.textSecondary,
+                                  color: statusColor == AppColors.textSecondary
+                                      ? AppColors.textSecondary
+                                      : statusColor,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13,
                                 ),

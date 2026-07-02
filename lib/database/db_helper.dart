@@ -22,7 +22,15 @@ class DBHelper {
 
   Future<Database> _init() async {
     final dbPath = join(await getDatabasesPath(), 'hoodas_homes.db');
-    return openDatabase(dbPath, version: 1, onCreate: _onCreate);
+    return openDatabase(dbPath,
+        version: 2, onCreate: _onCreate, onUpgrade: _onUpgrade);
+  }
+
+  Future<void> _onUpgrade(Database db, int oldV, int newV) async {
+    if (oldV < 2) {
+      await db.execute(
+          "ALTER TABLE bills ADD COLUMN sent_at TEXT NOT NULL DEFAULT ''");
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -61,7 +69,8 @@ class DBHelper {
         total_due REAL NOT NULL,
         amount_paid REAL NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'pending',
-        meter_note TEXT NOT NULL DEFAULT ''
+        meter_note TEXT NOT NULL DEFAULT '',
+        sent_at TEXT NOT NULL DEFAULT ''
       )
     ''');
     await db.execute('''
@@ -255,6 +264,28 @@ class DBHelper {
     final rows = await d.query('bills', where: 'id = ?', whereArgs: [id]);
     if (rows.isEmpty) return null;
     return Bill.fromMap(rows.first);
+  }
+
+  /// The bill for a specific room and month, or null if none generated yet.
+  Future<Bill?> getBillForRoomMonth(int roomId, String monthKey) async {
+    final d = await db;
+    final rows = await d.query('bills',
+        where: 'room_id = ? AND month_key = ?',
+        whereArgs: [roomId, monthKey],
+        limit: 1);
+    if (rows.isEmpty) return null;
+    return Bill.fromMap(rows.first);
+  }
+
+  /// Marks a bill as sent (records the timestamp) if not already set.
+  Future<void> markBillSent(int billId) async {
+    final d = await db;
+    await d.update(
+      'bills',
+      {'sent_at': DateTime.now().toIso8601String()},
+      where: "id = ? AND sent_at = ''",
+      whereArgs: [billId],
+    );
   }
 
   // -------------------------------------------------------------- Payments

@@ -119,6 +119,7 @@ class Bill {
   final double amountPaid;
   final String status;
   final String meterNote; // e.g. meter replacement details
+  final String sentAt; // ISO date when the bill was shared; '' if not sent
 
   const Bill({
     this.id,
@@ -140,7 +141,10 @@ class Bill {
     this.amountPaid = 0,
     this.status = BillStatus.pending,
     this.meterNote = '',
+    this.sentAt = '',
   });
+
+  bool get isSent => sentAt.isNotEmpty;
 
   double get outstanding =>
       (totalDue - amountPaid) < 0 ? 0 : totalDue - amountPaid;
@@ -165,6 +169,7 @@ class Bill {
         'amount_paid': amountPaid,
         'status': status,
         'meter_note': meterNote,
+        'sent_at': sentAt,
       };
 
   factory Bill.fromMap(Map<String, dynamic> m) => Bill(
@@ -187,6 +192,7 @@ class Bill {
         amountPaid: (m['amount_paid'] as num?)?.toDouble() ?? 0,
         status: (m['status'] ?? BillStatus.pending) as String,
         meterNote: (m['meter_note'] ?? '') as String,
+        sentAt: (m['sent_at'] ?? '') as String,
       );
 }
 

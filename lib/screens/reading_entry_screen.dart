@@ -109,6 +109,31 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
   }
 
   Future<void> _generateBill() async {
+    // Safety net: never allow a second bill for the same room and month.
+    final monthKey = Fmt.monthKey(DateTime.now());
+    final existing =
+        await DBHelper.instance.getBillForRoomMonth(room.id!, monthKey);
+    if (existing != null) {
+      if (!mounted) return;
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Bill already generated'),
+          content: Text(
+            'A bill for ${Fmt.monthLabel(monthKey)} already exists for '
+            'Room ${room.roomNumber} (${existing.billNumber}).',
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK')),
+          ],
+        ),
+      );
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
     final current = _current;
     final units = _units;
     if (current == null) {

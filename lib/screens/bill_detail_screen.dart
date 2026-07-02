@@ -5,7 +5,7 @@ import '../database/db_helper.dart';
 import '../models/models.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
-import 'payment_screen.dart';
+import '../widgets/format_picker.dart';
 
 class BillDetailScreen extends StatefulWidget {
   final int billId;
@@ -116,61 +116,21 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    try {
-                      await ShareService.shareBillPdf(bill);
-                    } catch (_) {
-                      _snack('Could not share PDF.');
-                    }
-                  },
-                  icon: const Icon(Icons.picture_as_pdf_outlined),
-                  label: const Text('PDF'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    try {
-                      await ShareService.shareBillImage(bill);
-                    } catch (_) {
-                      _snack('Could not share image.');
-                    }
-                  },
-                  icon: const Icon(Icons.image_outlined),
-                  label: const Text('Image'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () async {
-                    final ok = await ShareService.whatsAppBill(bill);
-                    if (!ok) _snack('Could not open WhatsApp.');
-                  },
-                  icon: const Icon(Icons.send, size: 18),
-                  label: const Text('WhatsApp'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: bill.outstanding <= 0
-                  ? null
-                  : () async {
-                      await Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => PaymentScreen(bill: bill)));
-                      _load();
-                    },
-              icon: const Icon(Icons.payments_outlined),
-              label: const Text('Record payment'),
+            child: ElevatedButton.icon(
+              onPressed: () async {
+                final format = await pickBillFormat(context);
+                if (format == null) return;
+                try {
+                  await ShareService.sendBill(bill, format);
+                  _load();
+                } catch (_) {
+                  _snack('Could not share the bill.');
+                }
+              },
+              icon: const Icon(Icons.send),
+              label: const Text('Share on WhatsApp'),
             ),
           ),
           const SizedBox(height: 20),

@@ -5,7 +5,9 @@ import '../database/db_helper.dart';
 import '../models/models.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/format_picker.dart';
 import 'bill_detail_screen.dart';
+import 'payment_screen.dart';
 import 'reading_entry_screen.dart';
 import 'room_form_screen.dart';
 
@@ -22,6 +24,9 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   List<Bill> _bills = const [];
   List<Payment> _payments = const [];
   List<TenantHistory> _history = const [];
+  Bill? _thisMonthBill;
+
+  String get _monthKey => Fmt.monthKey(DateTime.now());
 
   @override
   void initState() {
@@ -35,12 +40,15 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     final payments =
         await DBHelper.instance.getPaymentsForRoom(widget.roomId);
     final history = await DBHelper.instance.getTenantHistory(widget.roomId);
+    final thisMonth =
+        await DBHelper.instance.getBillForRoomMonth(widget.roomId, _monthKey);
     if (!mounted) return;
     setState(() {
       _room = room;
       _bills = bills;
       _payments = payments;
       _history = history;
+      _thisMonthBill = thisMonth;
     });
   }
 
@@ -301,7 +309,64 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     );
   }
 
+  Future<void> _newReadingGuarded(Room room) async {
+    if (_thisMonthBill != null) {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Bill already generated'),
+          content: Text(
+            'A bill for ${Fmt.monthLabel(_monthKey)} has already been '
+            'generated for Room ${room.roomNumber} '
+            '(${_thisMonthBill!.billNumber}).\n\n'
+            'You can view it under the History tab.',
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK')),
+          ],
+        ),
+      );
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ReadingEntryScreen(room: room)));
+    _load();
+  }
+
+  Future<void> _paymentReceived(Room room) async {
+    final bill = _thisMonthBill;
+    if (bill == null) {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('No bill yet'),
+          content: Text(
+            'Generate the bill for ${Fmt.monthLabel(_monthKey)} first, '
+            'then record the payment against it.',
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK')),
+          ],
+        ),
+      );
+      return;
+    }
+    if (bill.outstanding <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('This month\'s bill is already fully paid.')));
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => PaymentScreen(bill: bill)));
+    _load();
+  }
+
   Widget _overviewTab(Room room) {
+    final bill = _thisMonthBill;
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
@@ -312,9 +377,29 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Rent Details',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 15)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Rent Details',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 15)),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.gold.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        Fmt.monthLabel(_monthKey),
+                        style: const TextStyle(
+                            color: AppColors.gold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 _row('Basic rent', Fmt.money(room.basicRent)),
                 _row('Last meter reading', Fmt.reading(room.lastReading)),
@@ -331,15 +416,24 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
         ),
         const SizedBox(height: 12),
         ElevatedButton.icon(
-          onPressed: room.isOccupied
-              ? () async {
-                  await Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => ReadingEntryScreen(room: room)));
-                  _load();
-                }
-              : null,
+          onPressed:
+              room.isOccupied ? () => _newReadingGuarded(room) : null,
           icon: const Icon(Icons.receipt_long_outlined),
           label: const Text('New reading & generate bill'),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed:
+                room.isOccupied ? () => _paymentReceived(room) : null,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.success,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.payments_outlined),
+            label: const Text('Payment received'),
+          ),
         ),
         const SizedBox(height: 8),
         Row(
@@ -367,9 +461,95 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
             ],
           ],
         ),
+        if (room.isOccupied) ...[
+          const SizedBox(height: 18),
+          _progressTracker(room, bill),
+        ],
       ],
     );
   }
+
+  /// Courier-style progress: Bill Generated -> Bill Sent -> Amount Received.
+  Widget _progressTracker(Room room, Bill? bill) {
+    final generated = bill != null;
+    final sent = bill?.isSent ?? false;
+    final received = bill != null && bill.status == BillStatus.paid;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('This month\'s progress',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 15)),
+                Text(
+                  Fmt.monthLabel(_monthKey),
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 12),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _step('Bill Generated', generated, first: true),
+            _connector(generated),
+            _step('Bill Sent', sent),
+            _connector(sent),
+            _step('Amount Received', received, last: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _step(String label, bool done,
+      {bool first = false, bool last = false}) {
+    final color = done ? AppColors.success : AppColors.textSecondary;
+    return Row(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: done ? AppColors.success : Colors.transparent,
+            shape: BoxShape.circle,
+            border: Border.all(color: color, width: 2),
+          ),
+          child: Icon(
+            done ? Icons.check : Icons.circle,
+            size: done ? 16 : 8,
+            color: done ? Colors.white : AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          label,
+          style: TextStyle(
+            color: done ? AppColors.textPrimary : AppColors.textSecondary,
+            fontWeight: done ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 14,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _connector(bool done) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 13),
+      child: Container(
+        width: 2,
+        height: 22,
+        color: done ? AppColors.success : AppColors.cardBorder,
+      ),
+    );
+  }
+
 
   Widget _historyTab() {
     if (_bills.isEmpty) {

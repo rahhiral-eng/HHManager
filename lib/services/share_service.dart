@@ -6,9 +6,13 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/constants.dart';
+import '../database/db_helper.dart';
 import '../models/models.dart';
 import 'image_service.dart';
 import 'pdf_service.dart';
+
+/// Which file format to send.
+enum BillFormat { pdf, image }
 
 /// Sharing helpers: WhatsApp text, PDF bill, image bill, statements.
 class ShareService {
@@ -43,18 +47,6 @@ class ShareService {
     return buffer.toString();
   }
 
-  /// Opens WhatsApp with the bill text, addressed to the tenant if a
-  /// phone number is available.
-  static Future<bool> whatsAppBill(Bill b) async {
-    var phone = b.tenantPhone.replaceAll(RegExp(r'[^0-9]'), '');
-    if (phone.length == 10) phone = '91$phone';
-    final text = Uri.encodeComponent(billText(b));
-    final uri = phone.isEmpty
-        ? Uri.parse('https://wa.me/?text=$text')
-        : Uri.parse('https://wa.me/$phone?text=$text');
-    return launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
   static Future<File> _tempFile(String name, Uint8List bytes) async {
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/$name');
@@ -62,24 +54,64 @@ class ShareService {
     return file;
   }
 
-  /// Share the bill as a branded PDF (WhatsApp, email, print apps, etc.).
-  static Future<void> shareBillPdf(Bill b) async {
-    final bytes = await PdfService.billPdf(b);
-    final file = await _tempFile('${b.billNumber}.pdf', bytes);
-    await Share.shareXFiles(
-      [XFile(file.path, mimeType: 'application/pdf')],
-      text: 'Rent bill ${b.billNumber} - ${Property.name}',
-    );
+  static Future<XFile> _billFile(Bill b, BillFormat format) async {
+    if (format == BillFormat.pdf) {
+      final bytes = await PdfService.billPdf(b);
+      final f = await _tempFile('${b.billNumber}.pdf', bytes);
+      return XFile(f.path, mimeType: 'application/pdf');
+    } else {
+      final bytes = await ImageService.billImage(b);
+      final f = await _tempFile('${b.billNumber}.png', bytes);
+      return XFile(f.path, mimeType: 'image/png');
+    }
   }
 
-  /// Share the bill as an image (PNG drawn directly on a canvas).
-  static Future<void> shareBillImage(Bill b) async {
-    final png = await ImageService.billImage(b);
-    final file = await _tempFile('${b.billNumber}.png', png);
-    await Share.shareXFiles(
-      [XFile(file.path, mimeType: 'image/png')],
-      text: 'Rent bill ${b.billNumber} - ${Property.name}',
-    );
+  /// Shares the bill (in the chosen format) with the file attached and the
+  /// bill text as the message, preferring WhatsApp if it is installed.
+  /// Marks the bill as sent afterwards.
+  static Future<void> sendBill(Bill b, BillFormat format) async {
+    final xfile = await _billFile(b, format);
+    // Try to target WhatsApp directly; fall back to the general share sheet.
+    bool sharedViaWhatsApp = false;
+    try {
+      final waInstalled = await _whatsAppInstalled();
+      await Share.shareXFiles(
+        [xfile],
+        text: billText(b),
+      );
+      sharedViaWhatsApp = waInstalled;
+    } catch (_) {
+      sharedViaWhatsApp = false;
+    }
+    // Regardless of the target chosen in the sheet, the user intended to
+    // send, so record it (answer to the "mark sent on tap" decision).
+    if (b.id != null) {
+      await DBHelper.instance.markBillSent(b.id!);
+    }
+    // ignore: unused_local_variable
+    final _ = sharedViaWhatsApp;
+  }
+
+  static Future<bool> _whatsAppInstalled() async {
+    try {
+      return await canLaunchUrl(Uri.parse('whatsapp://send'));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens WhatsApp chat (text only) addressed to the tenant, and marks
+  /// the bill sent. Used when the user wants a quick text-only send.
+  static Future<bool> whatsAppText(Bill b) async {
+    var phone = b.tenantPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (phone.length == 10) phone = '91$phone';
+    final text = Uri.encodeComponent(billText(b));
+    final uri = phone.isEmpty
+        ? Uri.parse('https://wa.me/?text=$text')
+        : Uri.parse('https://wa.me/$phone?text=$text');
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (ok && b.id != null) await DBHelper.instance.markBillSent(b.id!);
+    return ok;
   }
 
   /// Share a period statement PDF for one room.

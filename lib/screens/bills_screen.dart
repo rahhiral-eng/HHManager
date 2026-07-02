@@ -5,6 +5,7 @@ import '../database/db_helper.dart';
 import '../models/models.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/format_picker.dart';
 import 'batch_reading_screen.dart';
 import 'bill_detail_screen.dart';
 
@@ -43,11 +44,16 @@ class _BillsScreenState extends State<BillsScreen> {
     _load();
   }
 
-  /// Sends bills one after another: shows a stepper sheet, each tap opens
-  /// WhatsApp for the next tenant. (WhatsApp does not allow fully automatic
-  /// bulk sending, so this is one tap per tenant.)
+  /// Sends bills one after another: asks the format once, then shows a
+  /// stepper sheet where each tap sends the next tenant's bill.
+  /// (WhatsApp does not allow fully automatic bulk sending, so this is one
+  /// tap per tenant.)
   Future<void> _sendAll() async {
     if (_bills.isEmpty) return;
+
+    final format = await pickBillFormat(context);
+    if (format == null) return;
+
     int index = 0;
 
     await showModalBottomSheet(
@@ -85,7 +91,8 @@ class _BillsScreenState extends State<BillsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Sending ${index + 1} of ${_bills.length}',
+                    'Sending ${index + 1} of ${_bills.length}  '
+                    '(${format == BillFormat.pdf ? "PDF" : "Image"})',
                     style: const TextStyle(
                         color: AppColors.textSecondary, fontSize: 12),
                   ),
@@ -117,7 +124,7 @@ class _BillsScreenState extends State<BillsScreen> {
                         flex: 2,
                         child: ElevatedButton.icon(
                           onPressed: () async {
-                            await ShareService.whatsAppBill(bill);
+                            await ShareService.sendBill(bill, format);
                             setSheetState(() => index++);
                           },
                           icon: const Icon(Icons.send),
@@ -133,6 +140,7 @@ class _BillsScreenState extends State<BillsScreen> {
         },
       ),
     );
+    _load();
   }
 
   @override
@@ -255,8 +263,14 @@ class _BillsScreenState extends State<BillsScreen> {
                                       tooltip: 'Send on WhatsApp',
                                       icon: const Icon(Icons.send,
                                           color: AppColors.gold, size: 20),
-                                      onPressed: () =>
-                                          ShareService.whatsAppBill(bill),
+                                      onPressed: () async {
+                                        final format =
+                                            await pickBillFormat(context);
+                                        if (format == null) return;
+                                        await ShareService.sendBill(
+                                            bill, format);
+                                        _load();
+                                      },
                                     ),
                                   ],
                                 ),
