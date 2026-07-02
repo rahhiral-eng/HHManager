@@ -27,6 +27,15 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --org com.hooda --project-name hoodas_homes_manager --platforms android .
 
+      - name: Set Android SDK versions
+        run: |
+          F=android/app/build.gradle.kts
+          sed -i -E 's/compileSdk *=? *[A-Za-z0-9_.]+/compileSdk = 36/g' "$F"
+          sed -i -E 's/targetSdk *=? *[A-Za-z0-9_.]+/targetSdk = 34/g' "$F"
+          sed -i -E 's/minSdk *=? *[A-Za-z0-9_.]+/minSdk = 23/g' "$F"
+          echo "=== build.gradle.kts after edit ==="
+          cat "$F"
+
       - name: Get dependencies
         run: flutter pub get
 
