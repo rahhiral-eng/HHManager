@@ -26,6 +26,13 @@ jobs:
 
       - name: Generate Android platform files
         run: flutter create --org com.hooda --project-name hoodas_homes_manager --platforms android .
+      
+      - name: Bump compileSdk and targetSdk to 36
+        run: |
+          sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts || true
+          sed -i 's/compileSdk flutter.compileSdkVersion/compileSdk 36/' android/app/build.gradle || true
+          sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 36/' android/app/build.gradle.kts || true
+          sed -i 's/targetSdk flutter.targetSdkVersion/targetSdk 36/' android/app/build.gradle || true
 
       - name: Get dependencies
         run: flutter pub get
