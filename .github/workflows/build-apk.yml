@@ -27,6 +27,11 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --org com.hooda --project-name hoodas_homes_manager --platforms android .
 
+      - name: Show original project build.gradle.kts
+        run: |
+          echo "===== BEFORE: android/build.gradle.kts ====="
+          cat android/build.gradle.kts
+
       - name: Force app compileSdk/targetSdk to 36
         run: |
           F=android/app/build.gradle.kts
@@ -35,22 +40,30 @@ jobs:
 
       - name: Force ALL plugin subprojects to compileSdk 36
         run: |
-          # Append an afterEvaluate hook to the project-level build.gradle.kts
-          # so every plugin module is compiled against SDK 36 (fixes plugins
-          # like file_picker that otherwise default to 34).
-          cat >> android/build.gradle.kts <<'GRADLE'
-
+          python3 - <<'PY'
+          f = 'android/build.gradle.kts'
+          s = open(f).read()
+          hook = '''
           subprojects {
-              afterEvaluate {
-                  extensions.findByName("android")?.let { ext ->
-                      val android = ext as com.android.build.gradle.BaseExtension
-                      android.compileSdkVersion(36)
+              plugins.withId("com.android.library") {
+                  extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
+                      compileSdk = 36
+                  }
+              }
+              plugins.withId("com.android.application") {
+                  extensions.configure<com.android.build.gradle.AppExtension>("android") {
+                      compileSdkVersion(36)
                   }
               }
           }
-          GRADLE
-          echo "===== project build.gradle.kts ====="
-          cat android/build.gradle.kts
+          '''
+          # Only append if not already present
+          if 'plugins.withId("com.android.library")' not in s:
+              s = s + "\n" + hook
+              open(f, 'w').write(s)
+          print("===== AFTER: android/build.gradle.kts =====")
+          print(s)
+          PY
 
       - name: Get dependencies
         run: flutter pub get
