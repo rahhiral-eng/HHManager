@@ -27,25 +27,30 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --org com.hooda --project-name hoodas_homes_manager --platforms android .
 
-      - name: Force compileSdk/targetSdk to 36
+      - name: Force app compileSdk/targetSdk to 36
         run: |
-          python3 - <<'PY'
-          import re, os, sys
-          f = 'android/app/build.gradle.kts'
-          s = open(f).read()
-          print("=== BEFORE ===")
-          print(s)
-          s = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 36', s)
-          s = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 36', s)
-          s = s.replace('compileSdk flutter.compileSdkVersion', 'compileSdk = 36')
-          s = s.replace('targetSdk flutter.targetSdkVersion', 'targetSdk = 36')
-          open(f, 'w').write(s)
-          print("=== AFTER ===")
-          print(s)
-          if 'compileSdk = 36' not in s:
-              print("!!! FAILED to set compileSdk = 36")
-              sys.exit(1)
-          PY
+          F=android/app/build.gradle.kts
+          sed -i -E 's/compileSdk\s*=\s*[^\n]+/compileSdk = 36/' "$F"
+          sed -i -E 's/targetSdk\s*=\s*[^\n]+/targetSdk = 36/' "$F"
+
+      - name: Force ALL plugin subprojects to compileSdk 36
+        run: |
+          # Append an afterEvaluate hook to the project-level build.gradle.kts
+          # so every plugin module is compiled against SDK 36 (fixes plugins
+          # like file_picker that otherwise default to 34).
+          cat >> android/build.gradle.kts <<'GRADLE'
+
+          subprojects {
+              afterEvaluate {
+                  extensions.findByName("android")?.let { ext ->
+                      val android = ext as com.android.build.gradle.BaseExtension
+                      android.compileSdkVersion(36)
+                  }
+              }
+          }
+          GRADLE
+          echo "===== project build.gradle.kts ====="
+          cat android/build.gradle.kts
 
       - name: Get dependencies
         run: flutter pub get
