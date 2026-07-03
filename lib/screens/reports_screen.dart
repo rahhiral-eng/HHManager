@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../database/db_helper.dart';
 import '../models/models.dart';
+import '../services/share_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/stat_card.dart';
 
@@ -45,6 +46,89 @@ class _ReportsScreenState extends State<ReportsScreen> {
   void _shiftMonth(int delta) {
     setState(() => _month = DateTime(_month.year, _month.month + delta));
     _load();
+  }
+
+  Future<void> _downloadCurrentMonth() async {
+    final bills = await DBHelper.instance.getBillsForMonth(_monthKey);
+    if (bills.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text('No bills for ${Fmt.monthLabel(_monthKey)} to download.')));
+      return;
+    }
+    await ShareService.shareCombinedBills(bills, Fmt.monthLabel(_monthKey));
+  }
+
+  Future<void> _downloadLastMonths(int months) async {
+    final bills = await DBHelper.instance.getBillsLastMonths(months);
+    if (bills.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('No bills in the selected period to download.')));
+      return;
+    }
+    await ShareService.shareCombinedBills(bills, 'Last $months months');
+  }
+
+  Widget _downloadCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Download all bills (PDF)',
+              style: TextStyle(
+                  color: AppColors.gold,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          const Text(
+            'One PDF with every room\'s bill. Save to Drive or share.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _downloadCurrentMonth,
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: Text('${Fmt.monthLabel(_monthKey)} - all rooms'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _downloadLastMonths(3),
+                  child: const Text('3 months'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _downloadLastMonths(6),
+                  child: const Text('6 months'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _downloadLastMonths(12),
+                  child: const Text('12 months'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -113,6 +197,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         valueColor: AppColors.warning),
                   ],
                 ),
+                const SizedBox(height: 20),
+                _downloadCard(),
                 const SizedBox(height: 20),
                 const Padding(
                   padding: EdgeInsets.only(left: 4),

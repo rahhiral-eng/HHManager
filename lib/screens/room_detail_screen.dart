@@ -365,6 +365,37 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     _load();
   }
 
+  Future<void> _sendThisMonthBill(Room room) async {
+    final bill = _thisMonthBill;
+    if (bill == null) {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('No bill to send'),
+          content: Text(
+            'This month\'s bill (${Fmt.monthLabel(_monthKey)}) has not been '
+            'generated yet for Room ${room.roomNumber}. Generate it first.',
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK')),
+          ],
+        ),
+      );
+      return;
+    }
+    if (bill.status == BillStatus.paid) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Bill already paid - sharing disabled.')));
+      return;
+    }
+    final format = await pickBillFormat(context);
+    if (format == null) return;
+    await ShareService.sendBill(bill, format);
+    _load();
+  }
+
   Widget _overviewTab(Room room) {
     final bill = _thisMonthBill;
     return ListView(
@@ -420,6 +451,19 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               room.isOccupied ? () => _newReadingGuarded(room) : null,
           icon: const Icon(Icons.receipt_long_outlined),
           label: const Text('New reading & generate bill'),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: room.isOccupied ? () => _sendThisMonthBill(room) : null,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.gold,
+              foregroundColor: Colors.black,
+            ),
+            icon: const Icon(Icons.send),
+            label: const Text('Send bill on WhatsApp'),
+          ),
         ),
         const SizedBox(height: 8),
         SizedBox(

@@ -192,12 +192,15 @@ class _RoomsScreenState extends State<RoomsScreen> {
                               ),
                               const SizedBox(height: 5),
                               Text(
-                                Fmt.money(
-                                    room.balance > 0 ? room.balance : 0),
+                                bill != null
+                                    ? Fmt.money(bill.totalDue)
+                                    : Fmt.money(
+                                        room.balance > 0 ? room.balance : 0),
                                 style: TextStyle(
-                                  color: room.balance > 0
-                                      ? AppColors.warning
-                                      : AppColors.textSecondary,
+                                  color:
+                                      statusColor == AppColors.textSecondary
+                                          ? AppColors.textSecondary
+                                          : statusColor,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13,
                                 ),

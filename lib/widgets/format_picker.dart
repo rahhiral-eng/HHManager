@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
 
-/// Shows a bottom sheet asking PDF or Image. Returns the chosen format,
-/// or null if dismissed.
-Future<BillFormat?> pickBillFormat(BuildContext context) {
+/// Shows a bottom sheet asking Text / PDF / Image. Returns the chosen
+/// option, or null if dismissed. [allowText] hides the text option for
+/// flows where a direct chat isn't applicable (e.g. bulk file sending).
+Future<BillFormat?> pickBillFormat(BuildContext context,
+    {bool allowText = true}) {
   return showModalBottomSheet<BillFormat>(
     context: context,
     backgroundColor: AppColors.card,
@@ -28,6 +30,17 @@ Future<BillFormat?> pickBillFormat(BuildContext context) {
             const SizedBox(height: 16),
             Row(
               children: [
+                if (allowText) ...[
+                  Expanded(
+                    child: _choice(
+                      context,
+                      icon: Icons.chat_outlined,
+                      label: 'Text',
+                      format: BillFormat.text,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: _choice(
                     context,
@@ -47,6 +60,17 @@ Future<BillFormat?> pickBillFormat(BuildContext context) {
                 ),
               ],
             ),
+            if (allowText)
+              const Padding(
+                padding: EdgeInsets.only(top: 14),
+                child: Text(
+                  'Text opens the tenant\'s WhatsApp chat directly.\n'
+                  'PDF / Image attach a file via the share sheet.',
+                  textAlign: TextAlign.center,
+                  style:
+                      TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                ),
+              ),
           ],
         ),
       ),
@@ -62,7 +86,7 @@ Widget _choice(BuildContext context,
     onTap: () => Navigator.pop(context, format),
     borderRadius: BorderRadius.circular(12),
     child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 20),
+      padding: const EdgeInsets.symmetric(vertical: 18),
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(12),
@@ -70,7 +94,7 @@ Widget _choice(BuildContext context,
       ),
       child: Column(
         children: [
-          Icon(icon, color: AppColors.gold, size: 34),
+          Icon(icon, color: AppColors.gold, size: 30),
           const SizedBox(height: 8),
           Text(label,
               style: const TextStyle(

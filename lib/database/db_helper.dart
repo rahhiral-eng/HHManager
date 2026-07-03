@@ -259,6 +259,21 @@ class DBHelper {
     return rows.map(Bill.fromMap).toList();
   }
 
+  /// All bills (all rooms) from the last [months] months, newest first,
+  /// grouped implicitly by month then room.
+  Future<List<Bill>> getBillsLastMonths(int months) async {
+    final d = await db;
+    final now = DateTime.now();
+    final cutoff =
+        '${DateTime(now.year, now.month - months + 1).year}-'
+        '${DateTime(now.year, now.month - months + 1).month.toString().padLeft(2, '0')}';
+    final rows = await d.query('bills',
+        where: 'month_key >= ?',
+        whereArgs: [cutoff],
+        orderBy: 'month_key DESC, room_number ASC');
+    return rows.map(Bill.fromMap).toList();
+  }
+
   Future<Bill?> getBill(int id) async {
     final d = await db;
     final rows = await d.query('bills', where: 'id = ?', whereArgs: [id]);
@@ -286,6 +301,92 @@ class DBHelper {
       where: "id = ? AND sent_at = ''",
       whereArgs: [billId],
     );
+  }
+
+  /// Edits a locked bill's current reading. Recalculates units, electricity,
+  /// and total, and adjusts the room's running balance and last reading by
+  /// the difference. Only allowed while nothing has been paid on the bill.
+  Future<Bill> editBillReading({
+    required Bill bill,
+    required double newCurrentReading,
+  }) async {
+    final d = await db;
+    final newUnits = newCurrentReading - bill.previousReading;
+    final newElectricity = newUnits * bill.ratePerUnit;
+    final newTotal = bill.basicRent + newElectricity + bill.previousBalance;
+    final totalDelta = newTotal - bill.totalDue;
+
+    late Bill updated;
+    await d.transaction((txn) async {
+      await txn.update(
+        'bills',
+        {
+          'current_reading': newCurrentReading,
+          'units': newUnits,
+          'electricity_charge': newElectricity,
+          'total_due': newTotal,
+        },
+        where: 'id = ?',
+        whereArgs: [bill.id],
+      );
+      // Adjust room balance by the change, and update last reading.
+      final roomRows =
+          await txn.query('rooms', where: 'id = ?', whereArgs: [bill.roomId]);
+      if (roomRows.isNotEmpty) {
+        final room = Room.fromMap(roomRows.first);
+        await txn.update(
+          'rooms',
+          {
+            'balance': room.balance + totalDelta,
+            'last_reading': newCurrentReading,
+          },
+          where: 'id = ?',
+          whereArgs: [room.id],
+        );
+      }
+      final rows =
+          await txn.query('bills', where: 'id = ?', whereArgs: [bill.id]);
+      updated = Bill.fromMap(rows.first);
+    });
+    return updated;
+  }
+
+  /// Deletes a bill and reverts its effect: removes its payments, subtracts
+  /// the bill's total from the room balance (and adds back any payments that
+  /// were made), and restores the room's last reading to the bill's previous
+  /// reading. Intended for correcting a mistaken bill.
+  Future<void> deleteBill(Bill bill) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      // Sum payments on this bill (they will be removed).
+      final payRows = await txn.rawQuery(
+        'SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE bill_id = ?',
+        [bill.id],
+      );
+      final paidOnBill = (payRows.first['s'] as num).toDouble();
+
+      await txn
+          .delete('payments', where: 'bill_id = ?', whereArgs: [bill.id]);
+      await txn.delete('bills', where: 'id = ?', whereArgs: [bill.id]);
+
+      final roomRows =
+          await txn.query('rooms', where: 'id = ?', whereArgs: [bill.roomId]);
+      if (roomRows.isNotEmpty) {
+        final room = Room.fromMap(roomRows.first);
+        // Remove the bill's charge from balance, and add back payments that
+        // had reduced the balance, so the net returns to pre-bill state.
+        final newBalance = room.balance - bill.totalDue + paidOnBill;
+        await txn.update(
+          'rooms',
+          {
+            'balance': newBalance,
+            'last_reading': bill.previousReading,
+          },
+          where: 'id = ?',
+          whereArgs: [room.id],
+        );
+      }
+    });
   }
 
   // -------------------------------------------------------------- Payments

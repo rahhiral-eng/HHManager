@@ -17,7 +17,6 @@ class BillDetailScreen extends StatefulWidget {
 
 class _BillDetailScreenState extends State<BillDetailScreen> {
   Bill? _bill;
-  List<Payment> _payments = const [];
 
   @override
   void initState() {
@@ -27,19 +26,105 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
 
   Future<void> _load() async {
     final bill = await DBHelper.instance.getBill(widget.billId);
-    final payments =
-        await DBHelper.instance.getPaymentsForBill(widget.billId);
     if (!mounted) return;
-    setState(() {
-      _bill = bill;
-      _payments = payments;
-    });
+    setState(() => _bill = bill);
   }
 
   Future<void> _snack(String msg) async {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  bool get _isPaid => (_bill?.status == BillStatus.paid);
+  bool get _hasPayments => (_bill?.amountPaid ?? 0) > 0;
+
+  Future<void> _editReading() async {
+    final bill = _bill!;
+    if (_hasPayments) {
+      _snack('Payment already recorded - delete payments first to edit.');
+      return;
+    }
+    final controller =
+        TextEditingController(text: Fmt.reading(bill.currentReading));
+
+    final newReading = await showDialog<double>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit current reading'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Previous reading: ${Fmt.reading(bill.previousReading)}',
+              style: const TextStyle(
+                  color: AppColors.textSecondary, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              decoration:
+                  const InputDecoration(labelText: 'Current meter reading'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              final v = double.tryParse(controller.text.trim());
+              Navigator.pop(context, v);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (newReading == null) return;
+    if (newReading < bill.previousReading) {
+      _snack('Reading cannot be lower than the previous reading.');
+      return;
+    }
+    await DBHelper.instance
+        .editBillReading(bill: bill, newCurrentReading: newReading);
+    await _load();
+    _snack('Bill updated.');
+  }
+
+  Future<void> _deleteBill() async {
+    final bill = _bill!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this bill?'),
+        content: Text(
+          'Bill ${bill.billNumber} will be deleted. '
+          '${_hasPayments ? 'Its recorded payments will also be removed. ' : ''}'
+          'The room balance and meter reading will be reverted to before this '
+          'bill. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.danger,
+                foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await DBHelper.instance.deleteBill(bill);
+    if (!mounted) return;
+    Navigator.of(context).pop();
   }
 
   @override
@@ -52,11 +137,24 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(bill.billNumber)),
+      appBar: AppBar(
+        title: Text(bill.billNumber),
+        actions: [
+          IconButton(
+            tooltip: 'Edit reading',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: _editReading,
+          ),
+          IconButton(
+            tooltip: 'Delete bill',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _deleteBill,
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          // ------- Tenant-facing bill (mirrors the shared text) -------
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -116,79 +214,49 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () async {
-                final format = await pickBillFormat(context);
-                if (format == null) return;
-                try {
-                  await ShareService.sendBill(bill, format);
-                  _load();
-                } catch (_) {
-                  _snack('Could not share the bill.');
-                }
-              },
-              icon: const Icon(Icons.send),
-              label: const Text('Share on WhatsApp'),
-            ),
-          ),
-          const SizedBox(height: 20),
-          // ------- Internal records: paid / outstanding / payments -------
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Internal record (not shared with tenant)',
-                    style: TextStyle(
-                        color: AppColors.textSecondary, fontSize: 12),
-                  ),
-                  const SizedBox(height: 8),
-                  _row('Status', bill.status.toUpperCase(),
-                      valueColor: bill.status == BillStatus.paid
-                          ? AppColors.success
-                          : (bill.status == BillStatus.partial
-                              ? AppColors.warning
-                              : AppColors.danger)),
-                  _row('Amount paid', Fmt.money(bill.amountPaid)),
-                  _row('Outstanding', Fmt.money(bill.outstanding)),
-                ],
+          // Status chip
+          Center(
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: (_isPaid ? AppColors.success : AppColors.danger)
+                    .withOpacity(0.15),
+                borderRadius: BorderRadius.circular(20),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Padding(
-            padding: EdgeInsets.only(left: 4),
-            child: Text('Payments',
+              child: Text(
+                bill.status.toUpperCase(),
                 style: TextStyle(
-                    color: AppColors.gold,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700)),
-          ),
-          if (_payments.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: Text('No payments recorded for this bill yet.',
-                  style: TextStyle(color: AppColors.textSecondary)),
-            )
-          else
-            ..._payments.map(
-              (p) => ListTile(
-                dense: true,
-                leading:
-                    const Icon(Icons.check_circle, color: AppColors.success),
-                title: Text('${Fmt.money(p.amount)}  •  ${p.mode}'),
-                subtitle: Text(
-                  '${Fmt.date(DateTime.parse(p.paymentDate))}'
-                  '${p.remarks.isNotEmpty ? '  •  ${p.remarks}' : ''}',
-                  style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: 12),
+                  color: _isPaid ? AppColors.success : AppColors.danger,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
                 ),
               ),
             ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              // #4: disabled once payment is complete
+              onPressed: _isPaid
+                  ? null
+                  : () async {
+                      final format = await pickBillFormat(context);
+                      if (format == null) return;
+                      try {
+                        await ShareService.sendBill(bill, format);
+                        _load();
+                      } catch (_) {
+                        _snack('Could not share the bill.');
+                      }
+                    },
+              icon: const Icon(Icons.send),
+              label: Text(_isPaid
+                  ? 'Paid - sharing disabled'
+                  : 'Share on WhatsApp'),
+            ),
+          ),
         ],
       ),
     );

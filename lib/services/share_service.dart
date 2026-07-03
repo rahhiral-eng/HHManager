@@ -11,8 +11,8 @@ import '../models/models.dart';
 import 'image_service.dart';
 import 'pdf_service.dart';
 
-/// Which file format to send.
-enum BillFormat { pdf, image }
+/// Which way to send the bill.
+enum BillFormat { pdf, image, text }
 
 /// Sharing helpers: WhatsApp text, PDF bill, image bill, statements.
 class ShareService {
@@ -66,42 +66,26 @@ class ShareService {
     }
   }
 
-  /// Shares the bill (in the chosen format) with the file attached and the
-  /// bill text as the message, preferring WhatsApp if it is installed.
-  /// Marks the bill as sent afterwards.
+  /// Shares the bill in the chosen format and marks it sent.
+  /// - text: opens the tenant's WhatsApp chat directly with the bill text.
+  /// - pdf/image: shares the file (WhatsApp appears in the share sheet).
   static Future<void> sendBill(Bill b, BillFormat format) async {
-    final xfile = await _billFile(b, format);
-    // Try to target WhatsApp directly; fall back to the general share sheet.
-    bool sharedViaWhatsApp = false;
-    try {
-      final waInstalled = await _whatsAppInstalled();
-      await Share.shareXFiles(
-        [xfile],
-        text: billText(b),
-      );
-      sharedViaWhatsApp = waInstalled;
-    } catch (_) {
-      sharedViaWhatsApp = false;
+    if (format == BillFormat.text) {
+      await whatsAppText(b);
+      return;
     }
-    // Regardless of the target chosen in the sheet, the user intended to
-    // send, so record it (answer to the "mark sent on tap" decision).
+    final xfile = await _billFile(b, format);
+    try {
+      await Share.shareXFiles([xfile], text: billText(b));
+    } catch (_) {
+      // ignore share errors; still mark as attempted below
+    }
     if (b.id != null) {
       await DBHelper.instance.markBillSent(b.id!);
     }
-    // ignore: unused_local_variable
-    final _ = sharedViaWhatsApp;
   }
 
-  static Future<bool> _whatsAppInstalled() async {
-    try {
-      return await canLaunchUrl(Uri.parse('whatsapp://send'));
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// Opens WhatsApp chat (text only) addressed to the tenant, and marks
-  /// the bill sent. Used when the user wants a quick text-only send.
+  /// Opens the tenant's WhatsApp chat directly (text only) and marks sent.
   static Future<bool> whatsAppText(Bill b) async {
     var phone = b.tenantPhone.replaceAll(RegExp(r'[^0-9]'), '');
     if (phone.length == 10) phone = '91$phone';
@@ -112,6 +96,18 @@ class ShareService {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (ok && b.id != null) await DBHelper.instance.markBillSent(b.id!);
     return ok;
+  }
+
+  /// Share one PDF containing many bills (all rooms), for the given label.
+  static Future<void> shareCombinedBills(
+      List<Bill> bills, String label) async {
+    final bytes = await PdfService.combinedBillsPdf(bills);
+    final safe = label.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+    final file = await _tempFile('AllBills_$safe.pdf', bytes);
+    await Share.shareXFiles(
+      [XFile(file.path, mimeType: 'application/pdf')],
+      text: 'All bills - $label - ${Property.name}',
+    );
   }
 
   /// Share a period statement PDF for one room.

@@ -75,6 +75,110 @@ class PdfService {
     );
   }
 
+  /// One PDF containing every bill in a given list, one bill per page.
+  /// Used for "download all bills" (current month, or last N months).
+  static Future<Uint8List> combinedBillsPdf(List<Bill> bills) async {
+    final logo = await _logo();
+    final doc = pw.Document();
+
+    if (bills.isEmpty) {
+      doc.addPage(pw.Page(
+        build: (ctx) => pw.Center(
+          child: pw.Text('No bills for the selected period.'),
+        ),
+      ));
+      return doc.save();
+    }
+
+    for (final b in bills) {
+      doc.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a5,
+        margin: const pw.EdgeInsets.all(24),
+        build: (ctx) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            _header(logo, 'RENT BILL'),
+            pw.SizedBox(height: 8),
+            pw.Divider(color: _gold, thickness: 1.2),
+            pw.SizedBox(height: 4),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text('Bill No: ${b.billNumber}',
+                    style: pw.TextStyle(fontSize: 9, color: _grey)),
+                pw.Text('Date: ${Fmt.date(DateTime.parse(b.billDate))}',
+                    style: pw.TextStyle(fontSize: 9, color: _grey)),
+              ],
+            ),
+            pw.SizedBox(height: 10),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(8),
+              decoration: pw.BoxDecoration(
+                color: _lightGold,
+                borderRadius: pw.BorderRadius.circular(4),
+              ),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('Tenant: ${b.tenantName}',
+                      style: pw.TextStyle(
+                          fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                  pw.Text('Room: ${b.roomNumber}',
+                      style: pw.TextStyle(
+                          fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Text('Month: ${Fmt.monthLabel(b.monthKey)}',
+                style: pw.TextStyle(fontSize: 10, color: _grey)),
+            pw.SizedBox(height: 6),
+            _kv('Basic Rent', Fmt.moneyRs(b.basicRent)),
+            _kv('Previous Meter Reading', Fmt.reading(b.previousReading)),
+            _kv('Current Meter Reading', Fmt.reading(b.currentReading)),
+            _kv('Units Consumed', Fmt.reading(b.units)),
+            _kv('Electricity Charges', Fmt.moneyRs(b.electricityCharge)),
+            _kv('Previous Balance', Fmt.moneyRs(b.previousBalance)),
+            pw.SizedBox(height: 10),
+            pw.Container(
+              padding:
+                  const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: pw.BoxDecoration(
+                color: _gold,
+                borderRadius: pw.BorderRadius.circular(4),
+              ),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('TOTAL AMOUNT DUE',
+                      style: pw.TextStyle(
+                          fontSize: 12,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.white)),
+                  pw.Text(Fmt.moneyRs(b.totalDue),
+                      style: pw.TextStyle(
+                          fontSize: 13,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.white)),
+                ],
+              ),
+            ),
+            pw.Spacer(),
+            pw.Center(
+              child: pw.Text('Thank You!',
+                  style: pw.TextStyle(
+                      fontSize: 10,
+                      fontStyle: pw.FontStyle.italic,
+                      color: _gold)),
+            ),
+          ],
+        ),
+      ));
+    }
+
+    return doc.save();
+  }
+
   /// Rent bill PDF (A5, portrait).
   static Future<Uint8List> billPdf(Bill b) async {
     final logo = await _logo();

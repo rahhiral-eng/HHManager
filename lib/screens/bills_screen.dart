@@ -92,7 +92,7 @@ class _BillsScreenState extends State<BillsScreen> {
                 children: [
                   Text(
                     'Sending ${index + 1} of ${_bills.length}  '
-                    '(${format == BillFormat.pdf ? "PDF" : "Image"})',
+                    '(${format == BillFormat.pdf ? "PDF" : format == BillFormat.image ? "Image" : "Text"})',
                     style: const TextStyle(
                         color: AppColors.textSecondary, fontSize: 12),
                   ),
