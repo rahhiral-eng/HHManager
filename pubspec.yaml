@@ -1,7 +1,7 @@
 name: hoodas_homes_manager
 description: "Hooda's Homes Manager - Rent & electricity billing for rental rooms."
 publish_to: "none"
-version: 1.6.0+7
+version: 1.7.0+8
 
 environment:
   sdk: ">=3.0.0 <4.0.0"

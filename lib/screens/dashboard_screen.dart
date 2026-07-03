@@ -84,9 +84,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Image.asset('assets/logo.png', width: 34, height: 34),
             ),
             const SizedBox(width: 10),
-            Text(AppSettings.instance.businessName),
+            Expanded(child: Text(AppSettings.instance.businessName)),
           ],
         ),
+        actions: [
+          Row(
+            children: [
+              Icon(
+                AppSettings.instance.themeMode == 'dark'
+                    ? Icons.dark_mode
+                    : Icons.light_mode,
+                color: AppColors.gold,
+                size: 20,
+              ),
+              Switch(
+                value: AppSettings.instance.themeMode == 'dark',
+                onChanged: (v) {
+                  AppSettings.instance.setThemeMode(v ? 'dark' : 'light');
+                },
+              ),
+            ],
+          ),
+        ],
       ),
       body: _loading
           ? const Center(
@@ -133,11 +152,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _collectionHero() {
     final collected = _stats['collected'] ?? 0;
+    final isLight = AppSettings.instance.themeMode == 'light';
+    final gradientColors = isLight
+        ? [const Color(0xFFFFF6DD), const Color(0xFFFBEFC9)]
+        : [const Color(0xFF20180A), const Color(0xFF141414)];
+    final labelColor =
+        isLight ? const Color(0xFF8A7A4E) : AppColors.textSecondary;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF20180A), Color(0xFF141414)],
+        gradient: LinearGradient(
+          colors: gradientColors,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -152,14 +177,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Text(
                   'This Month Collection',
-                  style: TextStyle(
-                      color: AppColors.textSecondary, fontSize: 13),
+                  style: TextStyle(color: labelColor, fontSize: 13),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   Fmt.money(collected),
-                  style: const TextStyle(
-                    color: AppColors.gold,
+                  style: TextStyle(
+                    color: isLight
+                        ? const Color(0xFF8A6D1B)
+                        : AppColors.gold,
                     fontSize: 32,
                     fontWeight: FontWeight.w800,
                   ),

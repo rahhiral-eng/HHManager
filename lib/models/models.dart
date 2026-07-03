@@ -208,6 +208,21 @@ class Bill {
 
   bool get isSent => sentAt.isNotEmpty;
 
+  /// Parses [extraNote] ("desc|amount;;desc|amount") into (label, amount) pairs
+  /// for itemized display on the bill.
+  List<({String label, double amount})> get extraItems {
+    if (extraNote.trim().isEmpty) return const [];
+    final out = <({String label, double amount})>[];
+    for (final part in extraNote.split(';;')) {
+      final i = part.lastIndexOf('|');
+      if (i == -1) continue;
+      final label = part.substring(0, i).trim();
+      final amt = double.tryParse(part.substring(i + 1).trim()) ?? 0;
+      out.add((label: label.isEmpty ? 'Extra charge' : label, amount: amt));
+    }
+    return out;
+  }
+
   double get outstanding =>
       (totalDue - amountPaid) < 0 ? 0 : totalDue - amountPaid;
 

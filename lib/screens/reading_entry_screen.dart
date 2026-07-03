@@ -27,8 +27,39 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
   // 'normal' | 'replaced' | 'reset'
   String _mode = 'normal';
   bool _saving = false;
+  List<ExtraCharge> _extras = const [];
 
   Room get room => widget.room;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadExtras();
+  }
+
+  Future<void> _loadExtras() async {
+    final list =
+        await DBHelper.instance.getUnbilledExtraCharges(room.id!);
+    if (!mounted) return;
+    setState(() => _extras = list);
+  }
+
+  double get _extraTotal => _extras.fold<double>(0, (s, e) => s + e.amount);
+
+  /// Single source of truth for the bill total shown in preview, in the
+  /// confirm dialog, and (matching) computed in generateBill.
+  double? get _grandTotal {
+    final units = _units;
+    if (units == null) return null;
+    return room.basicRent +
+        units * room.ratePerUnit +
+        _gasCharge +
+        _waterCharge +
+        room.parking +
+        room.maintenance +
+        _extraTotal +
+        room.balance;
+  }
 
   double? get _current => double.tryParse(_currentC.text.trim());
 
@@ -177,7 +208,8 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Generate bill?'),
         content: Text(
-          'Total due will be ${Fmt.money(room.basicRent + units * room.ratePerUnit + room.balance)}. '
+          'Total due will be ${Fmt.money(_grandTotal ?? 0)}'
+          '${_extraTotal > 0 ? ' (includes ${Fmt.money(_extraTotal)} extra charges)' : ''}. '
           'Once generated, the bill is locked and cannot be changed.',
         ),
         actions: [
@@ -216,15 +248,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
     final electricity = units == null ? null : units * room.ratePerUnit;
     final gas = _gasCharge;
     final water = _waterCharge;
-    final total = electricity == null
-        ? null
-        : room.basicRent +
-            electricity +
-            gas +
-            water +
-            room.parking +
-            room.maintenance +
-            room.balance;
+    final total = _grandTotal;
 
     return Scaffold(
       appBar: AppBar(title: Text('Reading - Room ${room.roomNumber}')),
@@ -340,17 +364,14 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
                   if (room.maintenance > 0)
                     _previewRow('Maintenance', Fmt.money(room.maintenance)),
                   _previewRow('Previous balance', Fmt.money(room.balance)),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      'Any unbilled extra charges will be added automatically.',
-                      style: TextStyle(
-                          color: AppColors.textSecondary, fontSize: 11),
+                  for (final e in _extras)
+                    _previewRow(
+                      e.description.isEmpty ? 'Extra charge' : e.description,
+                      Fmt.money(e.amount),
                     ),
-                  ),
                   const Divider(),
                   _previewRow(
-                    'TOTAL DUE (before extras)',
+                    'TOTAL DUE',
                     total == null ? '-' : Fmt.money(total),
                     bold: true,
                   ),

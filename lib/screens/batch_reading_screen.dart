@@ -6,8 +6,9 @@ import '../models/models.dart';
 import '../theme/app_theme.dart';
 
 /// Enter this month's readings for all rooms on one page and generate all
-/// bills in one tap. Rooms whose new reading is lower than the previous one
-/// are skipped here (they need the meter-replacement flow on the room page).
+/// bills in one tap. Rooms with gas/water metering get extra reading fields.
+/// Rooms whose new electricity reading is lower than the previous one are
+/// skipped here (they need the meter-replacement flow on the room page).
 class BatchReadingScreen extends StatefulWidget {
   const BatchReadingScreen({super.key});
 
@@ -17,7 +18,10 @@ class BatchReadingScreen extends StatefulWidget {
 
 class _BatchReadingScreenState extends State<BatchReadingScreen> {
   List<Room> _rooms = const [];
-  final Map<int, TextEditingController> _controllers = {};
+  final Map<int, TextEditingController> _elec = {};
+  final Map<int, TextEditingController> _gas = {};
+  final Map<int, TextEditingController> _water = {};
+  final Map<int, double> _extraTotals = {};
   bool _loading = true;
   bool _saving = false;
 
@@ -29,7 +33,7 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
 
   @override
   void dispose() {
-    for (final c in _controllers.values) {
+    for (final c in [..._elec.values, ..._gas.values, ..._water.values]) {
       c.dispose();
     }
     super.dispose();
@@ -41,11 +45,15 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
     final bills = await DBHelper.instance.getBillsForMonth(monthKey);
     final billed = bills.map((b) => b.roomId).toSet();
 
-    final pending = rooms
-        .where((r) => r.isOccupied && !billed.contains(r.id))
-        .toList();
+    final pending =
+        rooms.where((r) => r.isOccupied && !billed.contains(r.id)).toList();
     for (final r in pending) {
-      _controllers.putIfAbsent(r.id!, () => TextEditingController());
+      _elec.putIfAbsent(r.id!, () => TextEditingController());
+      if (r.hasGas) _gas.putIfAbsent(r.id!, () => TextEditingController());
+      if (r.hasWater) _water.putIfAbsent(r.id!, () => TextEditingController());
+      final extras = await DBHelper.instance.getUnbilledExtraCharges(r.id!);
+      _extraTotals[r.id!] =
+          extras.fold<double>(0, (s, e) => s + e.amount);
     }
     if (!mounted) return;
     setState(() {
@@ -55,11 +63,15 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
   }
 
   Future<void> _generateAll() async {
-    final entries = <Room, double>{};
+    // Collect valid entries.
+    final valid = <Room>[];
+    final elecReading = <int, double>{};
+    final gasReading = <int, double>{};
+    final waterReading = <int, double>{};
     final skippedLower = <String>[];
 
     for (final room in _rooms) {
-      final text = _controllers[room.id]!.text.trim();
+      final text = _elec[room.id]!.text.trim();
       if (text.isEmpty) continue;
       final reading = double.tryParse(text);
       if (reading == null) continue;
@@ -67,29 +79,54 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
         skippedLower.add(room.roomNumber);
         continue;
       }
-      entries[room] = reading;
+      elecReading[room.id!] = reading;
+      if (room.hasGas) {
+        final g = double.tryParse(_gas[room.id]!.text.trim());
+        if (g != null && g >= room.gasReading) gasReading[room.id!] = g;
+      }
+      if (room.hasWater) {
+        final w = double.tryParse(_water[room.id]!.text.trim());
+        if (w != null && w >= room.waterReading) waterReading[room.id!] = w;
+      }
+      valid.add(room);
     }
 
-    if (entries.isEmpty) {
+    if (valid.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Enter at least one valid reading.')));
+          content: Text('Enter at least one valid electricity reading.')));
       return;
     }
 
+    // Preview total that matches generateBill exactly.
     double previewTotal = 0;
-    for (final e in entries.entries) {
-      final units = e.value - e.key.lastReading;
-      previewTotal +=
-          e.key.basicRent + units * e.key.ratePerUnit + e.key.balance;
+    for (final room in valid) {
+      final units = elecReading[room.id]! - room.lastReading;
+      double gasCharge = 0;
+      if (gasReading.containsKey(room.id)) {
+        gasCharge = (gasReading[room.id]! - room.gasReading) * room.gasRate;
+      }
+      double waterCharge = 0;
+      if (waterReading.containsKey(room.id)) {
+        waterCharge =
+            (waterReading[room.id]! - room.waterReading) * room.waterRate;
+      }
+      previewTotal += room.basicRent +
+          units * room.ratePerUnit +
+          gasCharge +
+          waterCharge +
+          room.parking +
+          room.maintenance +
+          (_extraTotals[room.id] ?? 0) +
+          room.balance;
     }
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Generate ${entries.length} bills?'),
+        title: Text('Generate ${valid.length} bills?'),
         content: Text(
           'Total to be billed: ${Fmt.money(previewTotal)}.'
-          '${skippedLower.isNotEmpty ? '\n\nSkipped (reading lower than previous - use the room page for meter replacement): ${skippedLower.join(', ')}' : ''}'
+          '${skippedLower.isNotEmpty ? '\n\nSkipped (electricity reading lower than previous - use the room page for meter replacement): ${skippedLower.join(', ')}' : ''}'
           '\n\nBills are locked once generated.',
         ),
         actions: [
@@ -105,19 +142,20 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
     if (ok != true) return;
 
     setState(() => _saving = true);
-    for (final e in entries.entries) {
-      final room = e.key;
-      final units = e.value - room.lastReading;
+    for (final room in valid) {
+      final units = elecReading[room.id]! - room.lastReading;
       await DBHelper.instance.generateBill(
         room: room,
-        currentReading: e.value,
+        currentReading: elecReading[room.id]!,
         units: units,
         meterNote: '',
+        gasCurrent: gasReading[room.id],
+        waterCurrent: waterReading[room.id],
       );
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${entries.length} bills generated. '
+        content: Text('${valid.length} bills generated. '
             'Open the Bills tab to send them.')));
     Navigator.of(context).pop(true);
   }
@@ -132,7 +170,7 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
           : _rooms.isEmpty
               ? Center(
                   child: Padding(
-                    padding: EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(24),
                     child: Text(
                       'All occupied rooms already have a bill for this month.',
                       textAlign: TextAlign.center,
@@ -152,41 +190,38 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
                             margin: const EdgeInsets.symmetric(vertical: 5),
                             child: Padding(
                               padding: const EdgeInsets.all(12),
-                              child: Row(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Room ${room.roomNumber} - ${room.tenantName}',
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.w700),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          'Prev: ${Fmt.reading(room.lastReading)}'
-                                          '${room.balance > 0 ? '  •  Bal: ${Fmt.money(room.balance)}' : ''}',
-                                          style: TextStyle(
-                                              color: AppColors.textSecondary,
-                                              fontSize: 12),
-                                        ),
-                                      ],
-                                    ),
+                                  Text(
+                                    'Room ${room.roomNumber} - ${room.tenantName}',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700),
                                   ),
-                                  SizedBox(
-                                    width: 120,
-                                    child: TextField(
-                                      controller: _controllers[room.id],
-                                      keyboardType: TextInputType.number,
-                                      textAlign: TextAlign.right,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Reading',
-                                        isDense: true,
-                                      ),
-                                    ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'Elec prev: ${Fmt.reading(room.lastReading)}'
+                                    '${room.balance > 0 ? '  •  Bal: ${Fmt.money(room.balance)}' : ''}'
+                                    '${(_extraTotals[room.id] ?? 0) > 0 ? '  •  Extra: ${Fmt.money(_extraTotals[room.id]!)}' : ''}',
+                                    style: TextStyle(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 12),
                                   ),
+                                  const SizedBox(height: 10),
+                                  _readingField(
+                                      'Electricity reading', _elec[room.id]!),
+                                  if (room.hasGas) ...[
+                                    const SizedBox(height: 8),
+                                    _readingField(
+                                        'Gas reading (prev ${Fmt.reading(room.gasReading)})',
+                                        _gas[room.id]!),
+                                  ],
+                                  if (room.hasWater) ...[
+                                    const SizedBox(height: 8),
+                                    _readingField(
+                                        'Water reading (prev ${Fmt.reading(room.waterReading)})',
+                                        _water[room.id]!),
+                                  ],
                                 ],
                               ),
                             ),
@@ -211,6 +246,17 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
                     ),
                   ],
                 ),
+    );
+  }
+
+  Widget _readingField(String label, TextEditingController c) {
+    return TextField(
+      controller: c,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+      ),
     );
   }
 }

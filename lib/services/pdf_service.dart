@@ -65,6 +65,18 @@ class PdfService {
     );
   }
 
+  static pw.Widget _section(String title) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(top: 8, bottom: 3),
+      child: pw.Text(title.toUpperCase(),
+          style: pw.TextStyle(
+              fontSize: 9,
+              fontWeight: pw.FontWeight.bold,
+              color: _gold,
+              letterSpacing: 0.5)),
+    );
+  }
+
   static pw.Widget _kv(String label, String value, {bool bold = false}) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 2.5),
@@ -239,31 +251,37 @@ class PdfService {
           pw.SizedBox(height: 12),
           pw.Text('Month: ${Fmt.monthLabel(b.monthKey)}',
               style: pw.TextStyle(fontSize: 10, color: _grey)),
-          pw.SizedBox(height: 6),
+          pw.SizedBox(height: 4),
+          _section('Rent & Fixed Charges'),
           _kv('Basic Rent', Fmt.moneyRs(b.basicRent)),
-          _kv('Previous Meter Reading', Fmt.reading(b.previousReading)),
-          _kv('Current Meter Reading', Fmt.reading(b.currentReading)),
-          _kv('Units Consumed', Fmt.reading(b.units)),
-          _kv('Electricity Charges', Fmt.moneyRs(b.electricityCharge)),
-          if (b.gasCharge > 0) ...[
-            _kv('Gas Units', Fmt.reading(b.gasUnits)),
-            _kv('Gas Charges', Fmt.moneyRs(b.gasCharge)),
-          ],
-          if (b.waterCharge > 0) ...[
-            _kv('Water Units', Fmt.reading(b.waterUnits)),
-            _kv('Water Charges', Fmt.moneyRs(b.waterCharge)),
-          ],
           if (b.parking > 0) _kv('Parking', Fmt.moneyRs(b.parking)),
           if (b.maintenance > 0)
             _kv('Maintenance', Fmt.moneyRs(b.maintenance)),
-          if (b.extraTotal > 0)
-            _kv('Other Charges', Fmt.moneyRs(b.extraTotal)),
-          if (b.extraNote.isNotEmpty)
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 2, bottom: 2),
-              child: pw.Text('(${b.extraNote})',
-                  style: pw.TextStyle(fontSize: 8, color: _grey)),
-            ),
+          _section('Electricity'),
+          _kv('Previous Reading', Fmt.reading(b.previousReading)),
+          _kv('Current Reading', Fmt.reading(b.currentReading)),
+          _kv('Units Consumed', Fmt.reading(b.units)),
+          _kv('Electricity Charges', Fmt.moneyRs(b.electricityCharge)),
+          if (b.gasCharge > 0) ...[
+            _section('Gas'),
+            _kv('Previous Reading', Fmt.reading(b.gasPrev)),
+            _kv('Current Reading', Fmt.reading(b.gasCurr)),
+            _kv('Units Consumed', Fmt.reading(b.gasUnits)),
+            _kv('Gas Charges', Fmt.moneyRs(b.gasCharge)),
+          ],
+          if (b.waterCharge > 0) ...[
+            _section('Water'),
+            _kv('Previous Reading', Fmt.reading(b.waterPrev)),
+            _kv('Current Reading', Fmt.reading(b.waterCurr)),
+            _kv('Units Consumed', Fmt.reading(b.waterUnits)),
+            _kv('Water Charges', Fmt.moneyRs(b.waterCharge)),
+          ],
+          if (b.extraItems.isNotEmpty) ...[
+            _section('Extra Charges'),
+            for (final e in b.extraItems)
+              _kv(e.label, Fmt.moneyRs(e.amount)),
+          ],
+          pw.SizedBox(height: 4),
           _kv('Previous Balance', Fmt.moneyRs(b.previousBalance)),
           pw.SizedBox(height: 10),
           pw.Container(

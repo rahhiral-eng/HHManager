@@ -65,18 +65,33 @@ class _BillsScreenState extends State<BillsScreen> {
           if (index >= _bills.length) {
             return SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Icons.check_circle,
-                        color: AppColors.success, size: 48),
-                    const SizedBox(height: 12),
-                    const Text('All bills sent!'),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Done'),
+                        color: AppColors.success, size: 56),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'All bills sent!',
+                      style: TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${_bills.length} bill${_bills.length == 1 ? '' : 's'} processed for '
+                      '${Fmt.monthLabel(_monthKey)}.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 13),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Done'),
+                      ),
                     ),
                   ],
                 ),

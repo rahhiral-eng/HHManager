@@ -12,6 +12,8 @@ import 'payment_screen.dart';
 import 'reading_entry_screen.dart';
 import 'room_form_screen.dart';
 
+enum StepState2 { done, partial, todo }
+
 class RoomDetailScreen extends StatefulWidget {
   final int roomId;
   const RoomDetailScreen({super.key, required this.roomId});
@@ -533,7 +535,14 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   Widget _progressTracker(Room room, Bill? bill) {
     final generated = bill != null;
     final sent = bill?.isSent ?? false;
-    final received = bill != null && bill.status == BillStatus.paid;
+    final paid = bill != null && bill.status == BillStatus.paid;
+    final partial = bill != null && bill.status == BillStatus.partial;
+    final pending = bill == null ? 0.0 : bill.outstanding;
+
+    String receivedLabel = 'Amount Received';
+    if (partial) {
+      receivedLabel = 'Amount Received (${Fmt.money(pending)} pending)';
+    }
 
     return Card(
       margin: EdgeInsets.zero,
@@ -556,43 +565,64 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            _step('Bill Generated', generated, first: true),
+            _step('Bill Generated', generated ? StepState2.done : StepState2.todo),
             _connector(generated),
-            _step('Bill Sent', sent),
+            _step('Bill Sent', sent ? StepState2.done : StepState2.todo),
             _connector(sent),
-            _step('Amount Received', received, last: true),
+            _step(
+                receivedLabel,
+                paid
+                    ? StepState2.done
+                    : (partial ? StepState2.partial : StepState2.todo)),
           ],
         ),
       ),
     );
   }
 
-  Widget _step(String label, bool done,
-      {bool first = false, bool last = false}) {
-    final color = done ? AppColors.success : AppColors.textSecondary;
+  Widget _step(String label, StepState2 state) {
+    late final Color color;
+    switch (state) {
+      case StepState2.done:
+        color = AppColors.success;
+        break;
+      case StepState2.partial:
+        color = AppColors.warning;
+        break;
+      case StepState2.todo:
+        color = AppColors.textSecondary;
+        break;
+    }
+    final filled = state != StepState2.todo;
     return Row(
       children: [
         Container(
           width: 28,
           height: 28,
           decoration: BoxDecoration(
-            color: done ? AppColors.success : Colors.transparent,
+            color: filled ? color : Colors.transparent,
             shape: BoxShape.circle,
             border: Border.all(color: color, width: 2),
           ),
           child: Icon(
-            done ? Icons.check : Icons.circle,
-            size: done ? 16 : 8,
-            color: done ? Colors.white : AppColors.textSecondary,
+            state == StepState2.done
+                ? Icons.check
+                : (state == StepState2.partial
+                    ? Icons.remove
+                    : Icons.circle),
+            size: filled ? 16 : 8,
+            color: filled ? Colors.white : AppColors.textSecondary,
           ),
         ),
         const SizedBox(width: 12),
-        Text(
-          label,
-          style: TextStyle(
-            color: done ? AppColors.textPrimary : AppColors.textSecondary,
-            fontWeight: done ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 14,
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: filled ? AppColors.textPrimary : AppColors.textSecondary,
+              fontWeight: filled ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 14,
+            ),
           ),
         ),
       ],

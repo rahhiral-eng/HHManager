@@ -34,26 +34,47 @@ class ShareService {
       ..writeln('Tenant: ${b.tenantName}')
       ..writeln('Room: ${b.roomNumber}')
       ..writeln()
-      ..writeln('Basic Rent: ${Fmt.money(b.basicRent)}')
-      ..writeln('Previous Reading: ${Fmt.reading(b.previousReading)}')
-      ..writeln('Current Reading: ${Fmt.reading(b.currentReading)}')
-      ..writeln('Units Consumed: ${Fmt.reading(b.units)}')
-      ..writeln('Electricity Charges: ${Fmt.money(b.electricityCharge)}');
-    if (b.gasCharge > 0) {
-      buffer.writeln('Gas Charges: ${Fmt.money(b.gasCharge)}');
-    }
-    if (b.waterCharge > 0) {
-      buffer.writeln('Water Charges: ${Fmt.money(b.waterCharge)}');
-    }
+      ..writeln('*RENT & FIXED*')
+      ..writeln('Basic Rent: ${Fmt.money(b.basicRent)}');
     if (b.parking > 0) buffer.writeln('Parking: ${Fmt.money(b.parking)}');
     if (b.maintenance > 0) {
       buffer.writeln('Maintenance: ${Fmt.money(b.maintenance)}');
     }
-    if (b.extraTotal > 0) {
-      buffer.writeln('Other Charges: ${Fmt.money(b.extraTotal)}'
-          '${b.extraNote.isNotEmpty ? ' (${b.extraNote})' : ''}');
+    buffer
+      ..writeln()
+      ..writeln('*ELECTRICITY*')
+      ..writeln('Previous Reading: ${Fmt.reading(b.previousReading)}')
+      ..writeln('Current Reading: ${Fmt.reading(b.currentReading)}')
+      ..writeln('Units Consumed: ${Fmt.reading(b.units)}')
+      ..writeln('Charges: ${Fmt.money(b.electricityCharge)}');
+    if (b.gasCharge > 0) {
+      buffer
+        ..writeln()
+        ..writeln('*GAS*')
+        ..writeln('Previous Reading: ${Fmt.reading(b.gasPrev)}')
+        ..writeln('Current Reading: ${Fmt.reading(b.gasCurr)}')
+        ..writeln('Units Consumed: ${Fmt.reading(b.gasUnits)}')
+        ..writeln('Charges: ${Fmt.money(b.gasCharge)}');
+    }
+    if (b.waterCharge > 0) {
+      buffer
+        ..writeln()
+        ..writeln('*WATER*')
+        ..writeln('Previous Reading: ${Fmt.reading(b.waterPrev)}')
+        ..writeln('Current Reading: ${Fmt.reading(b.waterCurr)}')
+        ..writeln('Units Consumed: ${Fmt.reading(b.waterUnits)}')
+        ..writeln('Charges: ${Fmt.money(b.waterCharge)}');
+    }
+    if (b.extraItems.isNotEmpty) {
+      buffer
+        ..writeln()
+        ..writeln('*EXTRA CHARGES*');
+      for (final e in b.extraItems) {
+        buffer.writeln('${e.label}: ${Fmt.money(e.amount)}');
+      }
     }
     buffer
+      ..writeln()
       ..writeln('Previous Balance: ${Fmt.money(b.previousBalance)}')
       ..writeln()
       ..writeln('*TOTAL AMOUNT DUE: ${Fmt.money(b.totalDue)}*');

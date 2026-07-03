@@ -155,12 +155,37 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
                   _row('Tenant', bill.tenantName),
                   _row('Room', bill.roomNumber),
                   const Divider(),
+                  _sectionLabel('Rent & Fixed'),
                   _row('Basic rent', Fmt.money(bill.basicRent)),
+                  if (bill.parking > 0)
+                    _row('Parking', Fmt.money(bill.parking)),
+                  if (bill.maintenance > 0)
+                    _row('Maintenance', Fmt.money(bill.maintenance)),
+                  _sectionLabel('Electricity'),
                   _row('Previous reading', Fmt.reading(bill.previousReading)),
                   _row('Current reading', Fmt.reading(bill.currentReading)),
                   _row('Units consumed', Fmt.reading(bill.units)),
-                  _row('Electricity charges',
-                      Fmt.money(bill.electricityCharge)),
+                  _row('Charges', Fmt.money(bill.electricityCharge)),
+                  if (bill.gasCharge > 0) ...[
+                    _sectionLabel('Gas'),
+                    _row('Previous reading', Fmt.reading(bill.gasPrev)),
+                    _row('Current reading', Fmt.reading(bill.gasCurr)),
+                    _row('Units consumed', Fmt.reading(bill.gasUnits)),
+                    _row('Charges', Fmt.money(bill.gasCharge)),
+                  ],
+                  if (bill.waterCharge > 0) ...[
+                    _sectionLabel('Water'),
+                    _row('Previous reading', Fmt.reading(bill.waterPrev)),
+                    _row('Current reading', Fmt.reading(bill.waterCurr)),
+                    _row('Units consumed', Fmt.reading(bill.waterUnits)),
+                    _row('Charges', Fmt.money(bill.waterCharge)),
+                  ],
+                  if (bill.extraItems.isNotEmpty) ...[
+                    _sectionLabel('Extra Charges'),
+                    for (final e in bill.extraItems)
+                      _row(e.label, Fmt.money(e.amount)),
+                  ],
+                  const SizedBox(height: 6),
                   _row('Previous balance', Fmt.money(bill.previousBalance)),
                   const Divider(),
                   _row('TOTAL AMOUNT DUE', Fmt.money(bill.totalDue),
@@ -223,6 +248,21 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 2),
+      child: Text(
+        text.toUpperCase(),
+        style: const TextStyle(
+          color: AppColors.gold,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.5,
+        ),
       ),
     );
   }

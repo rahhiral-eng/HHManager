@@ -42,18 +42,56 @@ class BackupService {
     return true;
   }
 
-  /// Lists local backup files (newest first) as (label, path).
+  /// Lists backup files (newest first) as (label, path). Looks in the app's
+  /// own backup folder AND common device folders (Downloads, and the public
+  /// storage root) so a backup downloaded from Drive/WhatsApp shows up here
+  /// without needing a file-picker dependency.
   static Future<List<({String label, String path})>> listBackups() async {
-    final dir = await _backupDir();
-    final files = dir
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.db'))
-        .toList()
-      ..sort((a, b) => b.path.compareTo(a.path));
-    return files
-        .map((f) => (label: p.basename(f.path), path: f.path))
-        .toList();
+    final seen = <String>{};
+    final result = <({String label, String path})>[];
+
+    final dirsToScan = <Directory>[await _backupDir()];
+
+    // Common Android external locations where downloads land.
+    for (final path in [
+      '/storage/emulated/0/Download',
+      '/storage/emulated/0/Downloads',
+      '/storage/emulated/0/Documents',
+      '/storage/emulated/0/Download/Hooda',
+    ]) {
+      final d = Directory(path);
+      if (await d.exists()) dirsToScan.add(d);
+    }
+
+    // Also try the app's external storage dir and its parents.
+    try {
+      final ext = await getExternalStorageDirectory();
+      if (ext != null && await ext.exists()) dirsToScan.add(ext);
+    } catch (_) {}
+
+    for (final dir in dirsToScan) {
+      List<FileSystemEntity> entries;
+      try {
+        entries = dir.listSync();
+      } catch (_) {
+        continue; // permission or access issue; skip quietly
+      }
+      for (final e in entries.whereType<File>()) {
+        final name = p.basename(e.path);
+        // Accept our own backups, or any .db that looks like a backup.
+        final isBackup = name.endsWith('.db') &&
+            (name.contains('HoodasHomes') ||
+                name.contains('Backup') ||
+                name.contains('hoodas'));
+        if (!isBackup) continue;
+        if (seen.contains(name)) continue;
+        seen.add(name);
+        result.add((label: name, path: e.path));
+      }
+    }
+
+    result.sort((a, b) => b.label.compareTo(a.label));
+    return result;
   }
 
   /// Restores from one of the local backup files.

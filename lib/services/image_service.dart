@@ -39,17 +39,36 @@ class ImageService {
     const cardBg = Color(0xFF141414);
     const rowLabel = Color(0xFFBDBDBD);
 
+    // Row format: (label, amount). An empty amount ('') marks a section header.
     final rows = <(String, String)>[
+      ('RENT & FIXED', ''),
       ('Basic Rent', Fmt.money(b.basicRent)),
-      ('Previous Meter Reading', Fmt.reading(b.previousReading)),
-      ('Current Meter Reading', Fmt.reading(b.currentReading)),
-      ('Units Consumed', Fmt.reading(b.units)),
-      ('Electricity Charges', Fmt.money(b.electricityCharge)),
-      if (b.gasCharge > 0) ('Gas Charges', Fmt.money(b.gasCharge)),
-      if (b.waterCharge > 0) ('Water Charges', Fmt.money(b.waterCharge)),
       if (b.parking > 0) ('Parking', Fmt.money(b.parking)),
       if (b.maintenance > 0) ('Maintenance', Fmt.money(b.maintenance)),
-      if (b.extraTotal > 0) ('Other Charges', Fmt.money(b.extraTotal)),
+      ('ELECTRICITY', ''),
+      ('Previous Reading', Fmt.reading(b.previousReading)),
+      ('Current Reading', Fmt.reading(b.currentReading)),
+      ('Units Consumed', Fmt.reading(b.units)),
+      ('Charges', Fmt.money(b.electricityCharge)),
+      if (b.gasCharge > 0) ...[
+        ('GAS', ''),
+        ('Previous Reading', Fmt.reading(b.gasPrev)),
+        ('Current Reading', Fmt.reading(b.gasCurr)),
+        ('Units Consumed', Fmt.reading(b.gasUnits)),
+        ('Charges', Fmt.money(b.gasCharge)),
+      ],
+      if (b.waterCharge > 0) ...[
+        ('WATER', ''),
+        ('Previous Reading', Fmt.reading(b.waterPrev)),
+        ('Current Reading', Fmt.reading(b.waterCurr)),
+        ('Units Consumed', Fmt.reading(b.waterUnits)),
+        ('Charges', Fmt.money(b.waterCharge)),
+      ],
+      if (b.extraItems.isNotEmpty) ...[
+        ('EXTRA CHARGES', ''),
+        for (final e in b.extraItems) (e.label, Fmt.money(e.amount)),
+      ],
+      ('', ''), // spacer
       ('Previous Balance', Fmt.money(b.previousBalance)),
     ];
 
@@ -137,22 +156,29 @@ class ImageService {
         const Radius.circular(12));
     canvas.drawRRect(cardRect, Paint()..color = cardBg);
 
+    const gold2 = AppColors.gold;
     double ry = cardTop + 16;
     for (final r in rows) {
-      _text(canvas, r.$1,
-          offset: Offset(pad + 22, ry), size: 25, color: rowLabel);
-      _text(canvas, r.$2,
-          offset: Offset(_w - pad - 400 - 22, ry), size: 25,
-          color: Colors.white, weight: FontWeight.w600,
-          maxWidth: 400, alignRight: true);
-      ry += rowH;
-      if (r != rows.last) {
-        final div = Paint()
-          ..color = const Color(0xFF2A2A2A)
-          ..strokeWidth = 1;
-        canvas.drawLine(Offset(pad + 22, ry - 14),
-            Offset(_w - pad - 22, ry - 14), div);
+      final isHeader = r.$2.isEmpty && r.$1.isNotEmpty &&
+          r.$1 == r.$1.toUpperCase();
+      final isSpacer = r.$1.isEmpty && r.$2.isEmpty;
+      if (isSpacer) {
+        ry += rowH * 0.4;
+        continue;
       }
+      if (isHeader) {
+        _text(canvas, r.$1,
+            offset: Offset(pad + 22, ry), size: 22, color: gold2,
+            weight: FontWeight.w800, letterSpacing: 1);
+      } else {
+        _text(canvas, r.$1,
+            offset: Offset(pad + 22, ry), size: 25, color: rowLabel);
+        _text(canvas, r.$2,
+            offset: Offset(_w - pad - 400 - 22, ry), size: 25,
+            color: Colors.white, weight: FontWeight.w600,
+            maxWidth: 400, alignRight: true);
+      }
+      ry += rowH;
     }
 
     // ---- total bar ----

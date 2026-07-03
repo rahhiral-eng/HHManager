@@ -71,30 +71,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Theme toggle
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Theme',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'dark', label: Text('Dark')),
-                      ButtonSegment(value: 'light', label: Text('Light')),
-                    ],
-                    selected: {s.themeMode},
-                    onSelectionChanged: (sel) =>
-                        s.setThemeMode(sel.first),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
           // Logo + QR
           Card(
             margin: EdgeInsets.zero,

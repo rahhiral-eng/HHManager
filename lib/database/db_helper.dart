@@ -322,11 +322,12 @@ class DBHelper {
         where: 'room_id = ? AND billed = 0', whereArgs: [room.id]);
     final extras = extraRows.map(ExtraCharge.fromMap).toList();
     final extraTotal = extras.fold<double>(0, (s, e) => s + e.amount);
-    final extraNote = extras.isEmpty
-        ? ''
-        : extras
-            .map((e) => '${e.description} (${e.amount.toStringAsFixed(0)})')
-            .join(', ');
+    // Store each extra as "description|amount", entries joined by ";;", so the
+    // bill can itemize them later with descriptions.
+    final extraNote = extras
+        .map((e) =>
+            '${e.description.replaceAll('|', '/').replaceAll(';;', ',')}|${e.amount}')
+        .join(';;');
 
     final totalDue = room.basicRent +
         electricity +
