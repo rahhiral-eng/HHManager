@@ -146,7 +146,7 @@ class _MoreScreenState extends State<MoreScreen> {
               children: [
                 Image.asset('assets/logo.png', width: 130),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   AppSettings.instance.businessName,
                   style: TextStyle(
                       color: AppColors.gold,
