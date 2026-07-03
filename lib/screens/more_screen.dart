@@ -28,83 +28,18 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   Future<void> _restore() async {
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Restore backup'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, 'browse'),
-            child: const ListTile(
-              leading: Icon(Icons.folder_open_outlined),
-              title: Text('Browse for a backup file'),
-              subtitle: Text(
-                'Pick a .db file from your phone, Google Drive, Downloads, etc.',
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, 'local'),
-            child: const ListTile(
-              leading: Icon(Icons.history),
-              title: Text('Restore a backup made in this app'),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (choice == null) return;
-    if (choice == 'browse') {
-      await _confirmAndRestore(browse: true);
-    } else {
-      await _restoreFromLocal();
-    }
-  }
-
-  Future<void> _confirmAndRestore({required bool browse, String? path}) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restore this backup?'),
-        content: const Text(
-            'This replaces ALL current data with the data from the selected '
-            'backup. This cannot be undone.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
-          ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Restore')),
-        ],
-      ),
-    );
-    if (sure != true) return;
-
-    setState(() => _busy = true);
-    final ok = browse
-        ? await BackupService.browseAndRestore()
-        : await BackupService.restoreFrom(path!);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ok
-            ? 'Backup restored. Please close and reopen the app to see it.'
-            : 'Restore cancelled or failed.')));
-  }
-
-  Future<void> _restoreFromLocal() async {
     final backups = await BackupService.listBackups();
     if (!mounted) return;
     if (backups.isEmpty) {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('No in-app backups'),
+          title: const Text('No backups found'),
           content: const Text(
-              'There are no backups made in this app yet. Use "Browse for a '
-              'backup file" to restore one you saved elsewhere.'),
+              'There are no backups on this phone yet.\n\n'
+              'Tip: use "Export backup" to create one. To restore a backup '
+              'you saved elsewhere (e.g. Google Drive), copy it into this '
+              'phone\'s storage first - saved backups appear here.'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -131,7 +66,34 @@ class _MoreScreenState extends State<MoreScreen> {
       ),
     );
     if (chosen == null) return;
-    await _confirmAndRestore(browse: false, path: chosen);
+
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restore this backup?'),
+        content: const Text(
+            'This replaces ALL current data with the data from the selected '
+            'backup. This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Restore')),
+        ],
+      ),
+    );
+    if (sure != true) return;
+
+    setState(() => _busy = true);
+    final ok = await BackupService.restoreFrom(chosen);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ok
+            ? 'Backup restored. Please close and reopen the app to see it.'
+            : 'Restore failed.')));
   }
 
   @override
