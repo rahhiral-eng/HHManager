@@ -70,7 +70,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
                   child: TextField(
                     onChanged: (v) => setState(() => _query = v),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Search room or tenant',
                       hintStyle: TextStyle(color: AppColors.textSecondary),
                       prefixIcon: Icon(Icons.search,
@@ -86,7 +86,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                                 ? 'No rooms yet.\nTap "Add room" to create the first one.'
                                 : 'No rooms match your search.',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 color: AppColors.textSecondary),
                           ),
                         )
@@ -165,7 +165,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                                   room.isOccupied
                                       ? room.tenantName
                                       : 'Vacant',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: AppColors.textSecondary,
                                       fontSize: 13),
                                 ),

@@ -9,6 +9,7 @@ import '../core/constants.dart';
 import '../database/db_helper.dart';
 import '../models/models.dart';
 import 'image_service.dart';
+import 'settings_service.dart';
 import 'pdf_service.dart';
 
 /// Which way to send the bill.
@@ -19,11 +20,12 @@ class ShareService {
   /// Tenant-facing WhatsApp bill text. Never includes rate per unit,
   /// amount paid, or balance after payment.
   static String billText(Bill b) {
+    final s = AppSettings.instance;
     final date = Fmt.date(DateTime.parse(b.billDate));
     final month = Fmt.monthLabel(b.monthKey);
     final buffer = StringBuffer()
-      ..writeln('*${Property.name.toUpperCase()}*')
-      ..writeln(Property.address)
+      ..writeln('*${s.businessName.toUpperCase()}*')
+      ..writeln(s.address)
       ..writeln()
       ..writeln('*RENT BILL - $month*')
       ..writeln('Bill No: ${b.billNumber}')
@@ -36,14 +38,35 @@ class ShareService {
       ..writeln('Previous Reading: ${Fmt.reading(b.previousReading)}')
       ..writeln('Current Reading: ${Fmt.reading(b.currentReading)}')
       ..writeln('Units Consumed: ${Fmt.reading(b.units)}')
-      ..writeln('Electricity Charges: ${Fmt.money(b.electricityCharge)}')
+      ..writeln('Electricity Charges: ${Fmt.money(b.electricityCharge)}');
+    if (b.gasCharge > 0) {
+      buffer.writeln('Gas Charges: ${Fmt.money(b.gasCharge)}');
+    }
+    if (b.waterCharge > 0) {
+      buffer.writeln('Water Charges: ${Fmt.money(b.waterCharge)}');
+    }
+    if (b.parking > 0) buffer.writeln('Parking: ${Fmt.money(b.parking)}');
+    if (b.maintenance > 0) {
+      buffer.writeln('Maintenance: ${Fmt.money(b.maintenance)}');
+    }
+    if (b.extraTotal > 0) {
+      buffer.writeln('Other Charges: ${Fmt.money(b.extraTotal)}'
+          '${b.extraNote.isNotEmpty ? ' (${b.extraNote})' : ''}');
+    }
+    buffer
       ..writeln('Previous Balance: ${Fmt.money(b.previousBalance)}')
       ..writeln()
-      ..writeln('*TOTAL AMOUNT DUE: ${Fmt.money(b.totalDue)}*')
+      ..writeln('*TOTAL AMOUNT DUE: ${Fmt.money(b.totalDue)}*');
+    if (s.upiId.isNotEmpty) {
+      buffer
+        ..writeln()
+        ..writeln('Pay via UPI: ${s.upiId}');
+    }
+    buffer
       ..writeln()
       ..writeln('Thank you,')
-      ..writeln(Property.name)
-      ..writeln(Property.phone);
+      ..writeln(s.businessName)
+      ..writeln(s.phone);
     return buffer.toString();
   }
 
@@ -106,7 +129,7 @@ class ShareService {
     final file = await _tempFile('AllBills_$safe.pdf', bytes);
     await Share.shareXFiles(
       [XFile(file.path, mimeType: 'application/pdf')],
-      text: 'All bills - $label - ${Property.name}',
+      text: 'All bills - $label - ${AppSettings.instance.businessName}',
     );
   }
 
@@ -124,7 +147,7 @@ class ShareService {
     await Share.shareXFiles(
       [XFile(file.path, mimeType: 'application/pdf')],
       text:
-          'Statement - Room ${room.roomNumber} (last $months months) - ${Property.name}',
+          'Statement - Room ${room.roomNumber} (last $months months) - ${AppSettings.instance.businessName}',
     );
   }
 }

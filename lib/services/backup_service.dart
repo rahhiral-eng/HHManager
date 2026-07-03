@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -58,6 +59,23 @@ class BackupService {
 
   /// Restores from one of the local backup files.
   static Future<bool> restoreFrom(String path) async {
+    final picked = File(path);
+    if (!await picked.exists()) return false;
+    await DBHelper.instance.close();
+    await picked.copy(await _dbPath());
+    return true;
+  }
+
+  /// Opens the system file browser so the user can pick any .db backup
+  /// (e.g. one downloaded from Google Drive or received on WhatsApp) and
+  /// restores it. Returns true on success, false if cancelled.
+  static Future<bool> browseAndRestore() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.any,
+      withData: false,
+    );
+    final path = result?.files.single.path;
+    if (path == null) return false;
     final picked = File(path);
     if (!await picked.exists()) return false;
     await DBHelper.instance.close();

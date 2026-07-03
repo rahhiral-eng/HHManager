@@ -69,7 +69,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   '${bill.tenantName}  •  Room ${bill.roomNumber}'),
               subtitle: Text(
                 '${bill.billNumber}  •  Outstanding ${Fmt.money(bill.outstanding)}',
-                style: const TextStyle(
+                style: TextStyle(
                     color: AppColors.textSecondary, fontSize: 12),
               ),
             ),
@@ -96,7 +96,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ListTile(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: AppColors.cardBorder),
+              side: BorderSide(color: AppColors.cardBorder),
             ),
             tileColor: AppColors.card,
             leading: const Icon(Icons.event),

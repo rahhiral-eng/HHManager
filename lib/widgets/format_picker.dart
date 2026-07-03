@@ -61,7 +61,7 @@ Future<BillFormat?> pickBillFormat(BuildContext context,
               ],
             ),
             if (allowText)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 14),
                 child: Text(
                   'Text opens the tenant\'s WhatsApp chat directly.\n'
@@ -97,7 +97,7 @@ Widget _choice(BuildContext context,
           Icon(icon, color: AppColors.gold, size: 30),
           const SizedBox(height: 8),
           Text(label,
-              style: const TextStyle(
+              style: TextStyle(
                   color: AppColors.textPrimary,
                   fontWeight: FontWeight.w600)),
         ],

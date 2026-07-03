@@ -42,7 +42,7 @@ class DonutChart extends StatelessWidget {
             children: [
               Text(
                 centerTop,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
@@ -50,7 +50,7 @@ class DonutChart extends StatelessWidget {
               ),
               Text(
                 centerBottom,
-                style: const TextStyle(
+                style: TextStyle(
                     color: AppColors.textSecondary, fontSize: 11),
               ),
             ],

@@ -130,7 +130,7 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.gold))
           : _rooms.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(
@@ -168,7 +168,7 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
                                         Text(
                                           'Prev: ${Fmt.reading(room.lastReading)}'
                                           '${room.balance > 0 ? '  •  Bal: ${Fmt.money(room.balance)}' : ''}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               color: AppColors.textSecondary,
                                               fontSize: 12),
                                         ),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import 'home_shell.dart';
 
@@ -22,12 +23,17 @@ class _SplashScreenState extends State<SplashScreen>
     _controller = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 900))
       ..forward();
-    Timer(const Duration(milliseconds: 2200), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeShell()),
-      );
-    });
+    _boot();
+  }
+
+  Future<void> _boot() async {
+    // Load business settings (branding, theme) before entering the app.
+    await AppSettings.instance.load();
+    await Future.delayed(const Duration(milliseconds: 1400));
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const HomeShell()),
+    );
   }
 
   @override
@@ -48,7 +54,7 @@ class _SplashScreenState extends State<SplashScreen>
             children: [
               Image.asset('assets/logo.png', width: 260),
               const SizedBox(height: 28),
-              const SizedBox(
+              SizedBox(
                 width: 120,
                 child: LinearProgressIndicator(
                   color: AppColors.gold,

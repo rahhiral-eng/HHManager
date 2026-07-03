@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../database/db_helper.dart';
 import '../models/models.dart';
+import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/donut_chart.dart';
 import 'reading_entry_screen.dart';
@@ -83,7 +84,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Image.asset('assets/logo.png', width: 34, height: 34),
             ),
             const SizedBox(width: 10),
-            const Text(Property.name),
+            Text(AppSettings.instance.businessName),
           ],
         ),
       ),
@@ -112,7 +113,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   const SizedBox(height: 6),
                   if (_rooms.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 40),
                       child: Center(
                         child: Text(
@@ -149,7 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'This Month Collection',
                   style: TextStyle(
                       color: AppColors.textSecondary, fontSize: 13),
@@ -193,7 +194,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: AppColors.textSecondary, fontSize: 12)),
               const SizedBox(height: 6),
               FittedBox(
@@ -237,11 +238,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(label,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: AppColors.textSecondary, fontSize: 13)),
             ),
             Text('$count',
-                style: const TextStyle(
+                style: TextStyle(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700)),
           ],
@@ -259,7 +260,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Rooms Overview',
             style: TextStyle(
                 color: AppColors.textPrimary,
@@ -370,7 +371,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 const SizedBox(height: 3),
                                 Text(
                                   room.isOccupied ? room.tenantName : 'Vacant',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: AppColors.textSecondary,
                                       fontSize: 13),
                                 ),

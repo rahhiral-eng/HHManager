@@ -1,7 +1,7 @@
 name: hoodas_homes_manager
 description: "Hooda's Homes Manager - Rent & electricity billing for rental rooms."
 publish_to: "none"
-version: 1.4.0+5
+version: 1.6.0+7
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -16,6 +16,8 @@ dependencies:
   pdf: ^3.11.1
   share_plus: ^10.1.2
   path_provider: ^2.1.3
+  file_picker: ^8.1.2
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_lints: ^4.0.0

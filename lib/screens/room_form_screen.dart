@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../database/db_helper.dart';
 import '../models/models.dart';
+import '../theme/app_theme.dart';
 
 class RoomFormScreen extends StatefulWidget {
   final Room? room;
@@ -22,6 +23,12 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
   late final TextEditingController _deposit;
   late final TextEditingController _openingBalance;
   late final TextEditingController _openingReading;
+  late final TextEditingController _gasRate;
+  late final TextEditingController _gasReading;
+  late final TextEditingController _waterRate;
+  late final TextEditingController _waterReading;
+  late final TextEditingController _parking;
+  late final TextEditingController _maintenance;
   late final TextEditingController _notes;
 
   bool get isEdit => widget.room != null;
@@ -43,6 +50,18 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
         TextEditingController(text: r == null ? '0' : r.balance.toString());
     _openingReading = TextEditingController(
         text: r == null ? '0' : r.lastReading.toString());
+    _gasRate =
+        TextEditingController(text: r == null ? '' : r.gasRate.toString());
+    _gasReading =
+        TextEditingController(text: r == null ? '0' : r.gasReading.toString());
+    _waterRate =
+        TextEditingController(text: r == null ? '' : r.waterRate.toString());
+    _waterReading = TextEditingController(
+        text: r == null ? '0' : r.waterReading.toString());
+    _parking =
+        TextEditingController(text: r == null ? '' : r.parking.toString());
+    _maintenance = TextEditingController(
+        text: r == null ? '' : r.maintenance.toString());
     _notes = TextEditingController(text: r?.notes ?? '');
   }
 
@@ -57,6 +76,12 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
       _deposit,
       _openingBalance,
       _openingReading,
+      _gasRate,
+      _gasReading,
+      _waterRate,
+      _waterReading,
+      _parking,
+      _maintenance,
       _notes,
     ]) {
       c.dispose();
@@ -81,6 +106,12 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
       securityDeposit: _num(_deposit),
       balance: _num(_openingBalance),
       lastReading: _num(_openingReading),
+      gasRate: _num(_gasRate),
+      gasReading: _num(_gasReading),
+      waterRate: _num(_waterRate),
+      waterReading: _num(_waterReading),
+      parking: _num(_parking),
+      maintenance: _num(_maintenance),
       status: tenant.isEmpty ? RoomStatus.vacant : RoomStatus.occupied,
       notes: _notes.text.trim(),
     );
@@ -112,9 +143,39 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
                 required: true, keyboard: TextInputType.number),
             _field(_rate, 'Electricity rate (per unit)',
                 required: true, keyboard: TextInputType.number),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8, top: 4),
+              child: Text('Gas (leave rate 0 if not used)',
+                  style: TextStyle(
+                      color: AppColors.gold, fontWeight: FontWeight.w700)),
+            ),
+            _field(_gasRate, 'Gas rate (per unit)',
+                keyboard: TextInputType.number),
+            _field(_gasReading, 'Gas meter reading (opening)',
+                keyboard: TextInputType.number),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8, top: 4),
+              child: Text('Water (leave rate 0 if not used)',
+                  style: TextStyle(
+                      color: AppColors.gold, fontWeight: FontWeight.w700)),
+            ),
+            _field(_waterRate, 'Water rate (per unit)',
+                keyboard: TextInputType.number),
+            _field(_waterReading, 'Water meter reading (opening)',
+                keyboard: TextInputType.number),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8, top: 4),
+              child: Text('Fixed monthly charges',
+                  style: TextStyle(
+                      color: AppColors.gold, fontWeight: FontWeight.w700)),
+            ),
+            _field(_parking, 'Parking (per month)',
+                keyboard: TextInputType.number),
+            _field(_maintenance, 'Maintenance (per month)',
+                keyboard: TextInputType.number),
             _field(_deposit, 'Security deposit',
                 keyboard: TextInputType.number),
-            _field(_openingReading, 'Current meter reading (opening)',
+            _field(_openingReading, 'Electricity meter reading (opening)',
                 keyboard: TextInputType.number),
             _field(_openingBalance, 'Previous balance (opening, if any)',
                 keyboard: TextInputType.number),

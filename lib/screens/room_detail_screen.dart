@@ -7,6 +7,7 @@ import '../services/share_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/format_picker.dart';
 import 'bill_detail_screen.dart';
+import 'extra_charges_screen.dart';
 import 'payment_screen.dart';
 import 'reading_entry_screen.dart';
 import 'room_form_screen.dart';
@@ -71,7 +72,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
                   '${room.tenantName} will be moved to tenant history.',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: AppColors.textSecondary, fontSize: 13),
                 ),
               ),
@@ -480,6 +481,21 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
           ),
         ),
         const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: room.isOccupied
+                ? () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => ExtraChargesScreen(room: room)));
+                    _load();
+                  }
+                : null,
+            icon: const Icon(Icons.add_card_outlined),
+            label: const Text('Extra charges (damage / repair)'),
+          ),
+        ),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
@@ -534,7 +550,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                         fontWeight: FontWeight.w700, fontSize: 15)),
                 Text(
                   Fmt.monthLabel(_monthKey),
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: AppColors.textSecondary, fontSize: 12),
                 ),
               ],
@@ -597,7 +613,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
 
   Widget _historyTab() {
     if (_bills.isEmpty) {
-      return const Center(
+      return Center(
         child: Text('No bills generated yet.',
             style: TextStyle(color: AppColors.textSecondary)),
       );
@@ -610,7 +626,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
 
   Widget _paymentsTab() {
     if (_payments.isEmpty) {
-      return const Center(
+      return Center(
         child: Text('No payments recorded yet.',
             style: TextStyle(color: AppColors.textSecondary)),
       );
@@ -629,7 +645,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                 subtitle: Text(
                   '${Fmt.date(DateTime.parse(p.paymentDate))}'
                   '${p.remarks.isNotEmpty ? '  •  ${p.remarks}' : ''}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: AppColors.textSecondary, fontSize: 12),
                 ),
               ),
@@ -676,7 +692,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                     style: TextStyle(
                         fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Bills and payments for this room over a period.',
                   style: TextStyle(
                       color: AppColors.textSecondary, fontSize: 12),
@@ -723,7 +739,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                         fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 6),
                 if (_history.isEmpty)
-                  const Text('No tenant history yet.',
+                  Text('No tenant history yet.',
                       style: TextStyle(color: AppColors.textSecondary))
                 else
                   ..._history.map(
@@ -741,7 +757,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                         h.endDate.isEmpty
                             ? 'Since ${Fmt.date(DateTime.parse(h.startDate))} (current)'
                             : '${Fmt.date(DateTime.parse(h.startDate))} - ${Fmt.date(DateTime.parse(h.endDate))}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: AppColors.textSecondary, fontSize: 12),
                       ),
                     ),
@@ -763,7 +779,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
           SizedBox(
             width: 160,
             child: Text(label,
-                style: const TextStyle(color: AppColors.textSecondary)),
+                style: TextStyle(color: AppColors.textSecondary)),
           ),
           Expanded(
             child: Text(
@@ -803,7 +819,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
         subtitle: Text(
           'Total ${Fmt.money(bill.totalDue)}  •  Paid ${Fmt.money(bill.amountPaid)}',
           style:
-              const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

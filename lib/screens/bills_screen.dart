@@ -93,7 +93,7 @@ class _BillsScreenState extends State<BillsScreen> {
                   Text(
                     'Sending ${index + 1} of ${_bills.length}  '
                     '(${format == BillFormat.pdf ? "PDF" : format == BillFormat.image ? "Image" : "Text"})',
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: AppColors.textSecondary, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
@@ -196,7 +196,7 @@ class _BillsScreenState extends State<BillsScreen> {
                   ),
                 Expanded(
                   child: _bills.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Text(
                             'No bills for this month yet.\nTap "Enter all readings" to generate them.',
                             textAlign: TextAlign.center,
@@ -236,7 +236,7 @@ class _BillsScreenState extends State<BillsScreen> {
                                     'Room ${bill.roomNumber} - ${bill.tenantName}'),
                                 subtitle: Text(
                                   '${bill.billNumber}  •  ${Fmt.money(bill.totalDue)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: AppColors.textSecondary,
                                       fontSize: 12),
                                 ),

@@ -23,13 +23,63 @@ class DBHelper {
   Future<Database> _init() async {
     final dbPath = join(await getDatabasesPath(), 'hoodas_homes.db');
     return openDatabase(dbPath,
-        version: 2, onCreate: _onCreate, onUpgrade: _onUpgrade);
+        version: 3, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
     if (oldV < 2) {
       await db.execute(
           "ALTER TABLE bills ADD COLUMN sent_at TEXT NOT NULL DEFAULT ''");
+    }
+    if (oldV < 3) {
+      // Settings (branding, QR, UPI, theme) as key/value.
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL DEFAULT ''
+        )
+      ''');
+      // Extra/one-off charges (damage, repair, etc.), month-tagged.
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS extra_charges (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          room_id INTEGER NOT NULL,
+          amount REAL NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          created_date TEXT NOT NULL,
+          month_key TEXT NOT NULL,
+          billed INTEGER NOT NULL DEFAULT 0,
+          bill_id INTEGER
+        )
+      ''');
+      // Metered gas & water + fixed parking/maintenance per room.
+      for (final col in [
+        'gas_rate REAL NOT NULL DEFAULT 0',
+        'gas_reading REAL NOT NULL DEFAULT 0',
+        'water_rate REAL NOT NULL DEFAULT 0',
+        'water_reading REAL NOT NULL DEFAULT 0',
+        'parking REAL NOT NULL DEFAULT 0',
+        'maintenance REAL NOT NULL DEFAULT 0',
+      ]) {
+        await db.execute('ALTER TABLE rooms ADD COLUMN $col');
+      }
+      // Bill snapshots for the new charge types.
+      for (final col in [
+        'gas_prev REAL NOT NULL DEFAULT 0',
+        'gas_curr REAL NOT NULL DEFAULT 0',
+        'gas_units REAL NOT NULL DEFAULT 0',
+        'gas_charge REAL NOT NULL DEFAULT 0',
+        'water_prev REAL NOT NULL DEFAULT 0',
+        'water_curr REAL NOT NULL DEFAULT 0',
+        'water_units REAL NOT NULL DEFAULT 0',
+        'water_charge REAL NOT NULL DEFAULT 0',
+        'parking REAL NOT NULL DEFAULT 0',
+        'maintenance REAL NOT NULL DEFAULT 0',
+        'extra_total REAL NOT NULL DEFAULT 0',
+        'extra_note TEXT NOT NULL DEFAULT \'\'',
+      ]) {
+        await db.execute('ALTER TABLE bills ADD COLUMN $col');
+      }
     }
   }
 
@@ -46,7 +96,13 @@ class DBHelper {
         balance REAL NOT NULL DEFAULT 0,
         last_reading REAL NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'vacant',
-        notes TEXT NOT NULL DEFAULT ''
+        notes TEXT NOT NULL DEFAULT '',
+        gas_rate REAL NOT NULL DEFAULT 0,
+        gas_reading REAL NOT NULL DEFAULT 0,
+        water_rate REAL NOT NULL DEFAULT 0,
+        water_reading REAL NOT NULL DEFAULT 0,
+        parking REAL NOT NULL DEFAULT 0,
+        maintenance REAL NOT NULL DEFAULT 0
       )
     ''');
     await db.execute('''
@@ -70,7 +126,19 @@ class DBHelper {
         amount_paid REAL NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'pending',
         meter_note TEXT NOT NULL DEFAULT '',
-        sent_at TEXT NOT NULL DEFAULT ''
+        sent_at TEXT NOT NULL DEFAULT '',
+        gas_prev REAL NOT NULL DEFAULT 0,
+        gas_curr REAL NOT NULL DEFAULT 0,
+        gas_units REAL NOT NULL DEFAULT 0,
+        gas_charge REAL NOT NULL DEFAULT 0,
+        water_prev REAL NOT NULL DEFAULT 0,
+        water_curr REAL NOT NULL DEFAULT 0,
+        water_units REAL NOT NULL DEFAULT 0,
+        water_charge REAL NOT NULL DEFAULT 0,
+        parking REAL NOT NULL DEFAULT 0,
+        maintenance REAL NOT NULL DEFAULT 0,
+        extra_total REAL NOT NULL DEFAULT 0,
+        extra_note TEXT NOT NULL DEFAULT ''
       )
     ''');
     await db.execute('''
@@ -92,6 +160,24 @@ class DBHelper {
         tenant_phone TEXT NOT NULL DEFAULT '',
         start_date TEXT NOT NULL,
         end_date TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE extra_charges (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        room_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        created_date TEXT NOT NULL,
+        month_key TEXT NOT NULL,
+        billed INTEGER NOT NULL DEFAULT 0,
+        bill_id INTEGER
       )
     ''');
   }
@@ -204,11 +290,53 @@ class DBHelper {
     required double currentReading,
     required double units,
     required String meterNote,
+    double? gasCurrent,
+    double? waterCurrent,
   }) async {
     final d = await db;
     final now = DateTime.now();
+    final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+
     final electricity = units * room.ratePerUnit;
-    final totalDue = room.basicRent + electricity + room.balance;
+
+    // Gas (metered) - only if the room has a gas rate and a reading is given.
+    double gasUnits = 0, gasCharge = 0, gasCurr = room.gasReading;
+    if (room.hasGas && gasCurrent != null) {
+      gasCurr = gasCurrent;
+      gasUnits = gasCurrent - room.gasReading;
+      if (gasUnits < 0) gasUnits = 0;
+      gasCharge = gasUnits * room.gasRate;
+    }
+
+    // Water (metered).
+    double waterUnits = 0, waterCharge = 0, waterCurr = room.waterReading;
+    if (room.hasWater && waterCurrent != null) {
+      waterCurr = waterCurrent;
+      waterUnits = waterCurrent - room.waterReading;
+      if (waterUnits < 0) waterUnits = 0;
+      waterCharge = waterUnits * room.waterRate;
+    }
+
+    // Unbilled extra charges for this room.
+    final extraRows = await d.query('extra_charges',
+        where: 'room_id = ? AND billed = 0', whereArgs: [room.id]);
+    final extras = extraRows.map(ExtraCharge.fromMap).toList();
+    final extraTotal = extras.fold<double>(0, (s, e) => s + e.amount);
+    final extraNote = extras.isEmpty
+        ? ''
+        : extras
+            .map((e) => '${e.description} (${e.amount.toStringAsFixed(0)})')
+            .join(', ');
+
+    final totalDue = room.basicRent +
+        electricity +
+        gasCharge +
+        waterCharge +
+        room.parking +
+        room.maintenance +
+        extraTotal +
+        room.balance;
+
     final billNumber = await nextBillNumber();
 
     final bill = Bill(
@@ -217,8 +345,7 @@ class DBHelper {
       roomNumber: room.roomNumber,
       tenantName: room.tenantName,
       tenantPhone: room.tenantPhone,
-      monthKey:
-          '${now.year}-${now.month.toString().padLeft(2, '0')}',
+      monthKey: monthKey,
       billDate: now.toIso8601String(),
       basicRent: room.basicRent,
       previousReading: room.lastReading,
@@ -229,20 +356,98 @@ class DBHelper {
       previousBalance: room.balance,
       totalDue: totalDue,
       meterNote: meterNote,
+      gasPrev: room.gasReading,
+      gasCurr: gasCurr,
+      gasUnits: gasUnits,
+      gasCharge: gasCharge,
+      waterPrev: room.waterReading,
+      waterCurr: waterCurr,
+      waterUnits: waterUnits,
+      waterCharge: waterCharge,
+      parking: room.parking,
+      maintenance: room.maintenance,
+      extraTotal: extraTotal,
+      extraNote: extraNote,
     );
 
     late Bill saved;
     await d.transaction((txn) async {
       final id = await txn.insert('bills', bill.toMap()..remove('id'));
+      // Advance the room's readings and set new running balance.
       await txn.update(
         'rooms',
-        {'balance': totalDue, 'last_reading': currentReading},
+        {
+          'balance': totalDue,
+          'last_reading': currentReading,
+          'gas_reading': gasCurr,
+          'water_reading': waterCurr,
+        },
         where: 'id = ?',
         whereArgs: [room.id],
       );
+      // Mark the extra charges as billed against this bill.
+      for (final e in extras) {
+        await txn.update(
+          'extra_charges',
+          {'billed': 1, 'bill_id': id},
+          where: 'id = ?',
+          whereArgs: [e.id],
+        );
+      }
       saved = Bill.fromMap({...bill.toMap(), 'id': id});
     });
     return saved;
+  }
+
+  // -------------------------------------------------------- Extra charges
+
+  Future<int> addExtraCharge(ExtraCharge charge) async {
+    final d = await db;
+    return d.insert('extra_charges', charge.toMap()..remove('id'));
+  }
+
+  Future<void> deleteExtraCharge(int id) async {
+    final d = await db;
+    await d.delete('extra_charges',
+        where: 'id = ? AND billed = 0', whereArgs: [id]);
+  }
+
+  /// All extra charges for a room (newest first).
+  Future<List<ExtraCharge>> getExtraCharges(int roomId) async {
+    final d = await db;
+    final rows = await d.query('extra_charges',
+        where: 'room_id = ?', whereArgs: [roomId], orderBy: 'id DESC');
+    return rows.map(ExtraCharge.fromMap).toList();
+  }
+
+  /// Unbilled extra charges for a room.
+  Future<List<ExtraCharge>> getUnbilledExtraCharges(int roomId) async {
+    final d = await db;
+    final rows = await d.query('extra_charges',
+        where: 'room_id = ? AND billed = 0', whereArgs: [roomId]);
+    return rows.map(ExtraCharge.fromMap).toList();
+  }
+
+  // ------------------------------------------------------------- Settings
+
+  Future<Map<String, String>> getSettings() async {
+    final d = await db;
+    final rows = await d.query('settings');
+    return {for (final r in rows) r['key'] as String: r['value'] as String};
+  }
+
+  Future<String?> getSetting(String key) async {
+    final d = await db;
+    final rows =
+        await d.query('settings', where: 'key = ?', whereArgs: [key]);
+    if (rows.isEmpty) return null;
+    return rows.first['value'] as String;
+  }
+
+  Future<void> setSetting(String key, String value) async {
+    final d = await db;
+    await d.insert('settings', {'key': key, 'value': value},
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<List<Bill>> getBillsForRoom(int roomId) async {

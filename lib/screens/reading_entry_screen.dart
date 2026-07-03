@@ -19,6 +19,8 @@ class ReadingEntryScreen extends StatefulWidget {
 
 class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
   final _currentC = TextEditingController();
+  final _gasC = TextEditingController();
+  final _waterC = TextEditingController();
   final _oldFinalC = TextEditingController();
   final _newStartC = TextEditingController(text: '0');
 
@@ -67,9 +69,30 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
   @override
   void dispose() {
     _currentC.dispose();
+    _gasC.dispose();
+    _waterC.dispose();
     _oldFinalC.dispose();
     _newStartC.dispose();
     super.dispose();
+  }
+
+  double? get _gasCurrent =>
+      room.hasGas ? double.tryParse(_gasC.text.trim()) : null;
+  double? get _waterCurrent =>
+      room.hasWater ? double.tryParse(_waterC.text.trim()) : null;
+
+  double get _gasCharge {
+    final c = _gasCurrent;
+    if (!room.hasGas || c == null) return 0;
+    final u = c - room.gasReading;
+    return u < 0 ? 0 : u * room.gasRate;
+  }
+
+  double get _waterCharge {
+    final c = _waterCurrent;
+    if (!room.hasWater || c == null) return 0;
+    final u = c - room.waterReading;
+    return u < 0 ? 0 : u * room.waterRate;
   }
 
   Future<void> _askLowerReadingReason() async {
@@ -175,6 +198,8 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
       currentReading: current,
       units: units,
       meterNote: _meterNote,
+      gasCurrent: _gasCurrent,
+      waterCurrent: _waterCurrent,
     );
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute(
@@ -189,8 +214,17 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
   Widget build(BuildContext context) {
     final units = _units;
     final electricity = units == null ? null : units * room.ratePerUnit;
-    final total =
-        electricity == null ? null : room.basicRent + electricity + room.balance;
+    final gas = _gasCharge;
+    final water = _waterCharge;
+    final total = electricity == null
+        ? null
+        : room.basicRent +
+            electricity +
+            gas +
+            water +
+            room.parking +
+            room.maintenance +
+            room.balance;
 
     return Scaffold(
       appBar: AppBar(title: Text('Reading - Room ${room.roomNumber}')),
@@ -208,7 +242,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
                   const SizedBox(height: 6),
                   Text(
                     'Previous reading: ${Fmt.reading(room.lastReading)}',
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                   if (room.balance > 0)
                     Text(
@@ -264,6 +298,28 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
                 label: const Text('Back to normal reading'),
               ),
             ),
+          if (room.hasGas) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _gasC,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                  labelText:
+                      'Gas current reading (prev ${Fmt.reading(room.gasReading)})'),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+          if (room.hasWater) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _waterC,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                  labelText:
+                      'Water current reading (prev ${Fmt.reading(room.waterReading)})'),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
           const SizedBox(height: 16),
           Card(
             child: Padding(
@@ -274,11 +330,27 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
                       units == null ? '-' : Fmt.reading(units)),
                   _previewRow('Electricity charges',
                       electricity == null ? '-' : Fmt.money(electricity)),
+                  if (room.hasGas)
+                    _previewRow('Gas charges', Fmt.money(gas)),
+                  if (room.hasWater)
+                    _previewRow('Water charges', Fmt.money(water)),
                   _previewRow('Basic rent', Fmt.money(room.basicRent)),
+                  if (room.parking > 0)
+                    _previewRow('Parking', Fmt.money(room.parking)),
+                  if (room.maintenance > 0)
+                    _previewRow('Maintenance', Fmt.money(room.maintenance)),
                   _previewRow('Previous balance', Fmt.money(room.balance)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Any unbilled extra charges will be added automatically.',
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 11),
+                    ),
+                  ),
                   const Divider(),
                   _previewRow(
-                    'TOTAL DUE',
+                    'TOTAL DUE (before extras)',
                     total == null ? '-' : Fmt.money(total),
                     bold: true,
                   ),
@@ -311,7 +383,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
           Text(label,
               style: bold
                   ? style
-                  : const TextStyle(color: AppColors.textSecondary)),
+                  : TextStyle(color: AppColors.textSecondary)),
           Text(value, style: style),
         ],
       ),

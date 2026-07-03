@@ -88,7 +88,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fontSize: 16,
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'One PDF with every room\'s bill. Save to Drive or share.',
             style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
@@ -250,7 +250,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
                 const SizedBox(height: 6),
                 if (_bills.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(12),
                     child: Text('No bills generated in this month.',
                         style: TextStyle(color: AppColors.textSecondary)),
@@ -264,7 +264,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             'Room ${b.roomNumber}  •  ${b.tenantName}'),
                         subtitle: Text(
                           '${b.billNumber}  •  Total ${Fmt.money(b.totalDue)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: AppColors.textSecondary, fontSize: 12),
                         ),
                         trailing: Text(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/splash_screen.dart';
+import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -13,11 +14,17 @@ class HoodasHomesApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: "Hooda's Homes Manager",
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
-      home: const SplashScreen(),
+    return AnimatedBuilder(
+      animation: AppSettings.instance,
+      builder: (context, _) {
+        final isLight = AppSettings.instance.themeMode == 'light';
+        return MaterialApp(
+          title: "Hooda's Homes Manager",
+          debugShowCheckedModeBanner: false,
+          theme: isLight ? AppTheme.light : AppTheme.dark,
+          home: const SplashScreen(),
+        );
+      },
     );
   }
 }

@@ -20,9 +20,15 @@ class Room {
   final double ratePerUnit;
   final double securityDeposit;
   final double balance; // running outstanding balance (internal only)
-  final double lastReading; // latest meter reading on record
+  final double lastReading; // latest electricity meter reading
   final String status;
   final String notes;
+  final double gasRate;
+  final double gasReading;
+  final double waterRate;
+  final double waterReading;
+  final double parking;
+  final double maintenance;
 
   const Room({
     this.id,
@@ -36,9 +42,17 @@ class Room {
     this.lastReading = 0,
     this.status = RoomStatus.vacant,
     this.notes = '',
+    this.gasRate = 0,
+    this.gasReading = 0,
+    this.waterRate = 0,
+    this.waterReading = 0,
+    this.parking = 0,
+    this.maintenance = 0,
   });
 
   bool get isOccupied => status == RoomStatus.occupied;
+  bool get hasGas => gasRate > 0;
+  bool get hasWater => waterRate > 0;
 
   Room copyWith({
     int? id,
@@ -52,6 +66,12 @@ class Room {
     double? lastReading,
     String? status,
     String? notes,
+    double? gasRate,
+    double? gasReading,
+    double? waterRate,
+    double? waterReading,
+    double? parking,
+    double? maintenance,
   }) {
     return Room(
       id: id ?? this.id,
@@ -65,6 +85,12 @@ class Room {
       lastReading: lastReading ?? this.lastReading,
       status: status ?? this.status,
       notes: notes ?? this.notes,
+      gasRate: gasRate ?? this.gasRate,
+      gasReading: gasReading ?? this.gasReading,
+      waterRate: waterRate ?? this.waterRate,
+      waterReading: waterReading ?? this.waterReading,
+      parking: parking ?? this.parking,
+      maintenance: maintenance ?? this.maintenance,
     );
   }
 
@@ -80,6 +106,12 @@ class Room {
         'last_reading': lastReading,
         'status': status,
         'notes': notes,
+        'gas_rate': gasRate,
+        'gas_reading': gasReading,
+        'water_rate': waterRate,
+        'water_reading': waterReading,
+        'parking': parking,
+        'maintenance': maintenance,
       };
 
   factory Room.fromMap(Map<String, dynamic> m) => Room(
@@ -94,6 +126,12 @@ class Room {
         lastReading: (m['last_reading'] as num?)?.toDouble() ?? 0,
         status: (m['status'] ?? RoomStatus.vacant) as String,
         notes: (m['notes'] ?? '') as String,
+        gasRate: (m['gas_rate'] as num?)?.toDouble() ?? 0,
+        gasReading: (m['gas_reading'] as num?)?.toDouble() ?? 0,
+        waterRate: (m['water_rate'] as num?)?.toDouble() ?? 0,
+        waterReading: (m['water_reading'] as num?)?.toDouble() ?? 0,
+        parking: (m['parking'] as num?)?.toDouble() ?? 0,
+        maintenance: (m['maintenance'] as num?)?.toDouble() ?? 0,
       );
 }
 
@@ -120,6 +158,18 @@ class Bill {
   final String status;
   final String meterNote; // e.g. meter replacement details
   final String sentAt; // ISO date when the bill was shared; '' if not sent
+  final double gasPrev;
+  final double gasCurr;
+  final double gasUnits;
+  final double gasCharge;
+  final double waterPrev;
+  final double waterCurr;
+  final double waterUnits;
+  final double waterCharge;
+  final double parking;
+  final double maintenance;
+  final double extraTotal;
+  final String extraNote;
 
   const Bill({
     this.id,
@@ -142,6 +192,18 @@ class Bill {
     this.status = BillStatus.pending,
     this.meterNote = '',
     this.sentAt = '',
+    this.gasPrev = 0,
+    this.gasCurr = 0,
+    this.gasUnits = 0,
+    this.gasCharge = 0,
+    this.waterPrev = 0,
+    this.waterCurr = 0,
+    this.waterUnits = 0,
+    this.waterCharge = 0,
+    this.parking = 0,
+    this.maintenance = 0,
+    this.extraTotal = 0,
+    this.extraNote = '',
   });
 
   bool get isSent => sentAt.isNotEmpty;
@@ -170,6 +232,18 @@ class Bill {
         'status': status,
         'meter_note': meterNote,
         'sent_at': sentAt,
+        'gas_prev': gasPrev,
+        'gas_curr': gasCurr,
+        'gas_units': gasUnits,
+        'gas_charge': gasCharge,
+        'water_prev': waterPrev,
+        'water_curr': waterCurr,
+        'water_units': waterUnits,
+        'water_charge': waterCharge,
+        'parking': parking,
+        'maintenance': maintenance,
+        'extra_total': extraTotal,
+        'extra_note': extraNote,
       };
 
   factory Bill.fromMap(Map<String, dynamic> m) => Bill(
@@ -193,6 +267,18 @@ class Bill {
         status: (m['status'] ?? BillStatus.pending) as String,
         meterNote: (m['meter_note'] ?? '') as String,
         sentAt: (m['sent_at'] ?? '') as String,
+        gasPrev: (m['gas_prev'] as num?)?.toDouble() ?? 0,
+        gasCurr: (m['gas_curr'] as num?)?.toDouble() ?? 0,
+        gasUnits: (m['gas_units'] as num?)?.toDouble() ?? 0,
+        gasCharge: (m['gas_charge'] as num?)?.toDouble() ?? 0,
+        waterPrev: (m['water_prev'] as num?)?.toDouble() ?? 0,
+        waterCurr: (m['water_curr'] as num?)?.toDouble() ?? 0,
+        waterUnits: (m['water_units'] as num?)?.toDouble() ?? 0,
+        waterCharge: (m['water_charge'] as num?)?.toDouble() ?? 0,
+        parking: (m['parking'] as num?)?.toDouble() ?? 0,
+        maintenance: (m['maintenance'] as num?)?.toDouble() ?? 0,
+        extraTotal: (m['extra_total'] as num?)?.toDouble() ?? 0,
+        extraNote: (m['extra_note'] ?? '') as String,
       );
 }
 
@@ -269,5 +355,51 @@ class TenantHistory {
         tenantPhone: (m['tenant_phone'] ?? '') as String,
         startDate: (m['start_date'] ?? '') as String,
         endDate: (m['end_date'] ?? '') as String,
+      );
+}
+
+/// A one-off charge (damage, repair, etc.) added to a room during a month,
+/// pulled into that room's next generated bill.
+class ExtraCharge {
+  final int? id;
+  final int roomId;
+  final double amount;
+  final String description;
+  final String createdDate; // ISO
+  final String monthKey; // yyyy-MM it was recorded for
+  final bool billed;
+  final int? billId;
+
+  const ExtraCharge({
+    this.id,
+    required this.roomId,
+    required this.amount,
+    this.description = '',
+    required this.createdDate,
+    required this.monthKey,
+    this.billed = false,
+    this.billId,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'room_id': roomId,
+        'amount': amount,
+        'description': description,
+        'created_date': createdDate,
+        'month_key': monthKey,
+        'billed': billed ? 1 : 0,
+        'bill_id': billId,
+      };
+
+  factory ExtraCharge.fromMap(Map<String, dynamic> m) => ExtraCharge(
+        id: m['id'] as int?,
+        roomId: m['room_id'] as int,
+        amount: (m['amount'] as num?)?.toDouble() ?? 0,
+        description: (m['description'] ?? '') as String,
+        createdDate: (m['created_date'] ?? '') as String,
+        monthKey: (m['month_key'] ?? '') as String,
+        billed: ((m['billed'] as int?) ?? 0) == 1,
+        billId: m['bill_id'] as int?,
       );
 }

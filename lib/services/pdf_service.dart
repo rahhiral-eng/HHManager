@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -6,17 +7,27 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../core/constants.dart';
 import '../models/models.dart';
+import 'settings_service.dart';
 
 /// Builds the tenant-facing PDF bill and period statements, both branded
 /// with the Hooda's Homes logo. Per the PRD, bills never show the rate per
 /// unit, amount paid, or balance after payment.
 class PdfService {
-  static Uint8List? _logoCache;
-
   static Future<pw.MemoryImage> _logo() async {
-    _logoCache ??=
-        (await rootBundle.load('assets/logo.png')).buffer.asUint8List();
-    return pw.MemoryImage(_logoCache!);
+    final path = AppSettings.instance.logoPath;
+    if (path != null && File(path).existsSync()) {
+      return pw.MemoryImage(await File(path).readAsBytes());
+    }
+    return pw.MemoryImage(
+        (await rootBundle.load('assets/logo.png')).buffer.asUint8List());
+  }
+
+  static Future<pw.MemoryImage?> _qr() async {
+    final path = AppSettings.instance.qrPath;
+    if (path != null && File(path).existsSync()) {
+      return pw.MemoryImage(await File(path).readAsBytes());
+    }
+    return null;
   }
 
   static final PdfColor _gold = PdfColor.fromHex('#B8860B');
@@ -25,6 +36,7 @@ class PdfService {
   static final PdfColor _lightGold = PdfColor.fromHex('#F6EBC8');
 
   static pw.Widget _header(pw.MemoryImage logo, String title) {
+    final s = AppSettings.instance;
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
@@ -34,14 +46,14 @@ class PdfService {
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text(Property.name,
+              pw.Text(s.businessName,
                   style: pw.TextStyle(
                       fontSize: 16,
                       fontWeight: pw.FontWeight.bold,
                       color: _dark)),
-              pw.Text(Property.address,
+              pw.Text(s.address,
                   style: pw.TextStyle(fontSize: 8, color: _grey)),
-              pw.Text(Property.phone,
+              pw.Text(s.phone,
                   style: pw.TextStyle(fontSize: 8, color: _grey)),
             ],
           ),
@@ -182,6 +194,8 @@ class PdfService {
   /// Rent bill PDF (A5, portrait).
   static Future<Uint8List> billPdf(Bill b) async {
     final logo = await _logo();
+    final qr = await _qr();
+    final s = AppSettings.instance;
     final doc = pw.Document();
 
     doc.addPage(pw.Page(
@@ -231,6 +245,25 @@ class PdfService {
           _kv('Current Meter Reading', Fmt.reading(b.currentReading)),
           _kv('Units Consumed', Fmt.reading(b.units)),
           _kv('Electricity Charges', Fmt.moneyRs(b.electricityCharge)),
+          if (b.gasCharge > 0) ...[
+            _kv('Gas Units', Fmt.reading(b.gasUnits)),
+            _kv('Gas Charges', Fmt.moneyRs(b.gasCharge)),
+          ],
+          if (b.waterCharge > 0) ...[
+            _kv('Water Units', Fmt.reading(b.waterUnits)),
+            _kv('Water Charges', Fmt.moneyRs(b.waterCharge)),
+          ],
+          if (b.parking > 0) _kv('Parking', Fmt.moneyRs(b.parking)),
+          if (b.maintenance > 0)
+            _kv('Maintenance', Fmt.moneyRs(b.maintenance)),
+          if (b.extraTotal > 0)
+            _kv('Other Charges', Fmt.moneyRs(b.extraTotal)),
+          if (b.extraNote.isNotEmpty)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 2, bottom: 2),
+              child: pw.Text('(${b.extraNote})',
+                  style: pw.TextStyle(fontSize: 8, color: _grey)),
+            ),
           _kv('Previous Balance', Fmt.moneyRs(b.previousBalance)),
           pw.SizedBox(height: 10),
           pw.Container(
@@ -257,6 +290,28 @@ class PdfService {
             ),
           ),
           pw.Spacer(),
+          if (qr != null || s.upiId.isNotEmpty)
+            pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
+              children: [
+                if (qr != null) pw.Image(qr, width: 70, height: 70),
+                pw.SizedBox(width: 10),
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('Scan to pay',
+                        style: pw.TextStyle(
+                            fontSize: 9,
+                            fontWeight: pw.FontWeight.bold,
+                            color: _dark)),
+                    if (s.upiId.isNotEmpty)
+                      pw.Text('UPI: ${s.upiId}',
+                          style: pw.TextStyle(fontSize: 9, color: _grey)),
+                  ],
+                ),
+              ],
+            ),
+          pw.SizedBox(height: 8),
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [

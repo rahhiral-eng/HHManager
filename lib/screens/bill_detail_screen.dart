@@ -4,6 +4,7 @@ import '../core/constants.dart';
 import '../database/db_helper.dart';
 import '../models/models.dart';
 import '../services/share_service.dart';
+import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/format_picker.dart';
 
@@ -56,7 +57,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
           children: [
             Text(
               'Previous reading: ${Fmt.reading(bill.previousReading)}',
-              style: const TextStyle(
+              style: TextStyle(
                   color: AppColors.textSecondary, fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -95,38 +96,6 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
     _snack('Bill updated.');
   }
 
-  Future<void> _deleteBill() async {
-    final bill = _bill!;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this bill?'),
-        content: Text(
-          'Bill ${bill.billNumber} will be deleted. '
-          '${_hasPayments ? 'Its recorded payments will also be removed. ' : ''}'
-          'The room balance and meter reading will be reverted to before this '
-          'bill. This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await DBHelper.instance.deleteBill(bill);
-    if (!mounted) return;
-    Navigator.of(context).pop();
-  }
-
   @override
   Widget build(BuildContext context) {
     final bill = _bill;
@@ -140,16 +109,12 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
       appBar: AppBar(
         title: Text(bill.billNumber),
         actions: [
-          IconButton(
-            tooltip: 'Edit reading',
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: _editReading,
-          ),
-          IconButton(
-            tooltip: 'Delete bill',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: _deleteBill,
-          ),
+          if (!_hasPayments)
+            IconButton(
+              tooltip: 'Edit reading',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _editReading,
+            ),
         ],
       ),
       body: ListView(
@@ -163,7 +128,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
                 children: [
                   Center(
                     child: Text(
-                      Property.name.toUpperCase(),
+                      AppSettings.instance.businessName.toUpperCase(),
                       style: const TextStyle(
                         color: AppColors.gold,
                         fontWeight: FontWeight.w800,
@@ -172,11 +137,11 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
                       ),
                     ),
                   ),
-                  const Center(
+                  Center(
                     child: Padding(
                       padding: EdgeInsets.only(top: 4, bottom: 12),
                       child: Text(
-                        Property.address,
+                        AppSettings.instance.address,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             color: AppColors.textSecondary, fontSize: 11),
@@ -205,7 +170,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         bill.meterNote,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: AppColors.textSecondary, fontSize: 11),
                       ),
                     ),
@@ -277,7 +242,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
           Text(label,
               style: bold
                   ? style
-                  : const TextStyle(color: AppColors.textSecondary)),
+                  : TextStyle(color: AppColors.textSecondary)),
           Text(value, style: style),
         ],
       ),

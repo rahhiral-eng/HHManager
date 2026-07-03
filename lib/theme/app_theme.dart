@@ -1,120 +1,152 @@
 import 'package:flutter/material.dart';
 
-/// Premium Black & Gold theme (PRD section 3).
-class AppColors {
+import '../services/settings_service.dart';
+
+class Gold {
   static const Color gold = Color(0xFFD4AF37);
   static const Color goldLight = Color(0xFFE8C96A);
-  static const Color background = Color(0xFF0B0B0B);
-  static const Color card = Color(0xFF1B1B1B);
-  static const Color cardBorder = Color(0xFF2E2A1F);
-  static const Color textPrimary = Color(0xFFFFFFFF);
-  static const Color textSecondary = Color(0xFFB8B8B8);
-  static const Color success = Color(0xFF6FBF73);
-  static const Color warning = Color(0xFFE0A63C);
-  static const Color danger = Color(0xFFE06C5C);
+}
+
+/// Dynamic palette: getters resolve to the active theme's colours.
+/// gold/goldLight/success/warning/danger stay const (same in both themes).
+class AppColors {
+  static bool get _light => AppSettings.instance.themeMode == 'light';
+
+  static const Color gold = Gold.gold;
+  static const Color goldLight = Gold.goldLight;
+  static const Color success = Color(0xFF4CAF50);
+  static const Color warning = Color(0xFFCF9126);
+  static const Color danger = Color(0xFFD9534F);
+
+  static Color get background =>
+      _light ? const Color(0xFFF7F4EC) : const Color(0xFF0B0B0B);
+  static Color get card =>
+      _light ? const Color(0xFFFFFFFF) : const Color(0xFF1B1B1B);
+  static Color get cardBorder =>
+      _light ? const Color(0xFFE3DAC0) : const Color(0xFF2E2A1F);
+  static Color get textPrimary =>
+      _light ? const Color(0xFF1A1A1A) : const Color(0xFFFFFFFF);
+  static Color get textSecondary =>
+      _light ? const Color(0xFF6B6B6B) : const Color(0xFFB8B8B8);
 }
 
 class AppTheme {
-  static ThemeData get dark {
-    final ColorScheme scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.gold,
-      brightness: Brightness.dark,
+  static ThemeData get dark => _build(Brightness.dark);
+  static ThemeData get light => _build(Brightness.light);
+
+  static ThemeData _build(Brightness brightness) {
+    final bool isLight = brightness == Brightness.light;
+    final Color bg =
+        isLight ? const Color(0xFFF7F4EC) : const Color(0xFF0B0B0B);
+    final Color card =
+        isLight ? const Color(0xFFFFFFFF) : const Color(0xFF1B1B1B);
+    final Color border =
+        isLight ? const Color(0xFFE3DAC0) : const Color(0xFF2E2A1F);
+    final Color textPrimary =
+        isLight ? const Color(0xFF1A1A1A) : Colors.white;
+    final Color textSecondary =
+        isLight ? const Color(0xFF6B6B6B) : const Color(0xFFB8B8B8);
+
+    final scheme = ColorScheme.fromSeed(
+      seedColor: Gold.gold,
+      brightness: brightness,
     ).copyWith(
-      primary: AppColors.gold,
+      primary: Gold.gold,
       onPrimary: Colors.black,
-      secondary: AppColors.goldLight,
-      surface: AppColors.card,
-      onSurface: AppColors.textPrimary,
+      secondary: Gold.goldLight,
+      surface: card,
+      onSurface: textPrimary,
     );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.background,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.gold,
+      scaffoldBackgroundColor: bg,
+      appBarTheme: AppBarTheme(
+        backgroundColor: bg,
+        foregroundColor: Gold.gold,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
-          color: AppColors.gold,
+        titleTextStyle: const TextStyle(
+          color: Gold.gold,
           fontSize: 20,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.3,
         ),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.card,
+        color: card,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppColors.cardBorder),
+          side: BorderSide(color: border),
         ),
         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.gold,
+          backgroundColor: Gold.gold,
           foregroundColor: Colors.black,
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.gold,
-          side: const BorderSide(color: AppColors.gold),
+          foregroundColor: Gold.gold,
+          side: const BorderSide(color: Gold.gold),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: Gold.gold),
+      ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.gold,
+        backgroundColor: Gold.gold,
         foregroundColor: Colors.black,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.card,
-        labelStyle: const TextStyle(color: AppColors.textSecondary),
+        fillColor: card,
+        labelStyle: TextStyle(color: textSecondary),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.cardBorder),
+          borderSide: BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.cardBorder),
+          borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.gold, width: 1.4),
+          borderSide: const BorderSide(color: Gold.gold, width: 1.4),
         ),
       ),
-      dividerColor: AppColors.cardBorder,
-      listTileTheme: const ListTileThemeData(
-        iconColor: AppColors.gold,
-        textColor: AppColors.textPrimary,
+      dividerColor: border,
+      listTileTheme: ListTileThemeData(
+        iconColor: Gold.gold,
+        textColor: textPrimary,
       ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.card,
-        contentTextStyle: TextStyle(color: AppColors.textPrimary),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: card,
+        contentTextStyle: TextStyle(color: textPrimary),
         behavior: SnackBarBehavior.floating,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.card,
+        backgroundColor: card,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.cardBorder),
+          side: BorderSide(color: border),
         ),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: AppColors.card,
-        selectedItemColor: AppColors.gold,
-        unselectedItemColor: AppColors.textSecondary,
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: card,
+        selectedItemColor: Gold.gold,
+        unselectedItemColor: textSecondary,
       ),
     );
   }

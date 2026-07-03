@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -7,20 +8,23 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../core/constants.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
+import 'settings_service.dart';
 
 /// Renders a branded bill as a PNG by drawing it on a Canvas, matching the
 /// approved dark mockup (logo + ROOM NO. box, gold total bar). No `printing`
 /// dependency is used.
 class ImageService {
-  static ui.Image? _logoCache;
-
   static Future<ui.Image> _logo() async {
-    if (_logoCache != null) return _logoCache!;
-    final data = await rootBundle.load('assets/logo.png');
-    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+    final path = AppSettings.instance.logoPath;
+    Uint8List bytes;
+    if (path != null && File(path).existsSync()) {
+      bytes = await File(path).readAsBytes();
+    } else {
+      bytes = (await rootBundle.load('assets/logo.png')).buffer.asUint8List();
+    }
+    final codec = await ui.instantiateImageCodec(bytes);
     final frame = await codec.getNextFrame();
-    _logoCache = frame.image;
-    return _logoCache!;
+    return frame.image;
   }
 
   static const double _w = 1080;
@@ -41,6 +45,11 @@ class ImageService {
       ('Current Meter Reading', Fmt.reading(b.currentReading)),
       ('Units Consumed', Fmt.reading(b.units)),
       ('Electricity Charges', Fmt.money(b.electricityCharge)),
+      if (b.gasCharge > 0) ('Gas Charges', Fmt.money(b.gasCharge)),
+      if (b.waterCharge > 0) ('Water Charges', Fmt.money(b.waterCharge)),
+      if (b.parking > 0) ('Parking', Fmt.money(b.parking)),
+      if (b.maintenance > 0) ('Maintenance', Fmt.money(b.maintenance)),
+      if (b.extraTotal > 0) ('Other Charges', Fmt.money(b.extraTotal)),
       ('Previous Balance', Fmt.money(b.previousBalance)),
     ];
 
@@ -76,10 +85,10 @@ class ImageService {
       Rect.fromLTWH(pad, y, logoSize, logoSize),
       Paint(),
     );
-    _text(canvas, Property.name.toUpperCase(),
+    _text(canvas, AppSettings.instance.businessName.toUpperCase(),
         offset: Offset(pad + logoSize + 20, y + 16),
         size: 38, color: gold, weight: FontWeight.w800);
-    _text(canvas, 'COMFORT. TRUST. HOME.',
+    _text(canvas, AppSettings.instance.tagline,
         offset: Offset(pad + logoSize + 22, y + 66),
         size: 18, color: rowLabel, letterSpacing: 2);
 
