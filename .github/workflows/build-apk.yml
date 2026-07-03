@@ -27,14 +27,25 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --org com.hooda --project-name hoodas_homes_manager --platforms android .
 
-      - name: Set Android SDK versions
+      - name: Force compileSdk/targetSdk to 36
         run: |
-          F=android/app/build.gradle.kts
-          sed -i -E 's/compileSdk *=? *[A-Za-z0-9_.]+/compileSdk = 36/g' "$F"
-          sed -i -E 's/targetSdk *=? *[A-Za-z0-9_.]+/targetSdk = 34/g' "$F"
-          sed -i -E 's/minSdk *=? *[A-Za-z0-9_.]+/minSdk = 23/g' "$F"
-          echo "=== build.gradle.kts after edit ==="
-          cat "$F"
+          python3 - <<'PY'
+          import re, os, sys
+          f = 'android/app/build.gradle.kts'
+          s = open(f).read()
+          print("=== BEFORE ===")
+          print(s)
+          s = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 36', s)
+          s = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 36', s)
+          s = s.replace('compileSdk flutter.compileSdkVersion', 'compileSdk = 36')
+          s = s.replace('targetSdk flutter.targetSdkVersion', 'targetSdk = 36')
+          open(f, 'w').write(s)
+          print("=== AFTER ===")
+          print(s)
+          if 'compileSdk = 36' not in s:
+              print("!!! FAILED to set compileSdk = 36")
+              sys.exit(1)
+          PY
 
       - name: Get dependencies
         run: flutter pub get
@@ -48,5 +59,5 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HoodasHomesManager-v1.4
+          name: HoodasHomesManager-v1.6
           path: build/app/outputs/flutter-apk/app-release.apk
