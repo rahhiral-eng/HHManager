@@ -51,7 +51,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
     final newReading = await showDialog<double>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Edit current reading'),
+        title: const Text('Edit Current Reading'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

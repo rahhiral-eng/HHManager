@@ -86,8 +86,10 @@ class ShareService {
     buffer
       ..writeln()
       ..writeln('Thank you,')
-      ..writeln(s.businessName)
-      ..writeln(s.phone);
+      ..writeln(s.businessName);
+    if (s.owner.isNotEmpty) buffer.writeln('Owner: ${s.owner}');
+    if (s.phone.isNotEmpty) buffer.writeln(s.phone);
+    if (s.panNumber.isNotEmpty) buffer.writeln('PAN: ${s.panNumber}');
     return buffer.toString();
   }
 

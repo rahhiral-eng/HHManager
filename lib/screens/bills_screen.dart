@@ -143,7 +143,7 @@ class _BillsScreenState extends State<BillsScreen> {
                             setSheetState(() => index++);
                           },
                           icon: const Icon(Icons.send),
-                          label: const Text('Send on WhatsApp'),
+                          label: const Text('Send On WhatsApp'),
                         ),
                       ),
                     ],
@@ -169,7 +169,7 @@ class _BillsScreenState extends State<BillsScreen> {
           if (changed == true) _load();
         },
         icon: const Icon(Icons.speed_outlined),
-        label: const Text('Enter all readings'),
+        label: const Text('Enter All Readings'),
       ),
       body: _loading
           ? const Center(

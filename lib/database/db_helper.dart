@@ -197,6 +197,22 @@ class DBHelper {
     return Room.fromMap(rows.first);
   }
 
+  /// True if another room already uses this room number (case-insensitive).
+  /// [excludeId] lets an edit skip matching itself.
+  Future<bool> roomNumberExists(String roomNumber, {int? excludeId}) async {
+    final d = await db;
+    final rows = await d.query(
+      'rooms',
+      where: excludeId == null
+          ? 'LOWER(TRIM(room_number)) = ?'
+          : 'LOWER(TRIM(room_number)) = ? AND id != ?',
+      whereArgs: excludeId == null
+          ? [roomNumber.trim().toLowerCase()]
+          : [roomNumber.trim().toLowerCase(), excludeId],
+    );
+    return rows.isNotEmpty;
+  }
+
   Future<int> insertRoom(Room room) async {
     final d = await db;
     final map = room.toMap()..remove('id');

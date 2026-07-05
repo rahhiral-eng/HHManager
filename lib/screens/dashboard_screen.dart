@@ -7,6 +7,7 @@ import '../database/db_helper.dart';
 import '../models/models.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/quick_pay.dart';
 import '../widgets/donut_chart.dart';
 import 'reading_entry_screen.dart';
 import 'room_detail_screen.dart';
@@ -120,6 +121,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   _collectionHero(),
                   const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _quickPayFlow,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.success,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.payments_outlined),
+                      label: const Text('Record A Payment'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   _pendingExpectedRow(),
                   const SizedBox(height: 18),
                   _roomsOverview(),
@@ -159,6 +173,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
           width: size, height: size, fit: BoxFit.cover);
     }
     return Image.asset('assets/logo.png', width: size, height: size);
+  }
+
+  Future<void> _quickPayFlow() async {
+    final rooms = await DBHelper.instance.getRooms();
+    final occupied = rooms.where((r) => r.isOccupied).toList();
+    if (!mounted) return;
+    if (occupied.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No occupied rooms.')));
+      return;
+    }
+    final room = await showModalBottomSheet<Room>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Select A Room',
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final r in occupied)
+                    ListTile(
+                      title: Text('Room ${r.roomNumber}'),
+                      subtitle: Text(r.tenantName,
+                          style: TextStyle(
+                              color: AppColors.textSecondary, fontSize: 12)),
+                      trailing: Text(
+                        r.balance > 0 ? Fmt.money(r.balance) : 'Clear',
+                        style: TextStyle(
+                          color: r.balance > 0
+                              ? AppColors.warning
+                              : AppColors.success,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      onTap: () => Navigator.pop(context, r),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (room == null) return;
+    final paid = await showQuickPay(context, room);
+    if (paid) _load();
   }
 
   Widget _collectionHero() {

@@ -4,6 +4,7 @@ import '../core/constants.dart';
 import '../database/db_helper.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
+import '../widgets/quick_pay.dart';
 import 'room_detail_screen.dart';
 import 'room_form_screen.dart';
 
@@ -59,7 +60,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
           _load();
         },
         icon: const Icon(Icons.add),
-        label: const Text('Add room'),
+        label: const Text('Add Room'),
       ),
       body: _loading
           ? const Center(
@@ -207,6 +208,20 @@ class _RoomsScreenState extends State<RoomsScreen> {
                               ),
                             ],
                           ),
+                          if (room.isOccupied)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: IconButton(
+                                tooltip: 'Record Payment',
+                                icon: const Icon(Icons.payments_outlined,
+                                    color: AppColors.success),
+                                onPressed: () async {
+                                  final paid =
+                                      await showQuickPay(context, room);
+                                  if (paid) _load();
+                                },
+                              ),
+                            ),
                         ],
                       ),
                     ),

@@ -7,6 +7,7 @@ import '../services/backup_service.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import 'settings_screen.dart';
+import 'app_settings_screen.dart';
 
 class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
@@ -33,13 +34,13 @@ class _MoreScreenState extends State<MoreScreen> {
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Restore backup'),
+        title: const Text('Restore Backup'),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, 'browse'),
             child: const ListTile(
               leading: Icon(Icons.folder_open_outlined),
-              title: Text('Browse for a backup file'),
+              title: Text('Browse For A Backup File'),
               subtitle: Text(
                 'Pick a backup from anywhere - Downloads, Google Drive, '
                 'SD card, etc. Use this after reinstalling.',
@@ -51,7 +52,7 @@ class _MoreScreenState extends State<MoreScreen> {
             onPressed: () => Navigator.pop(context, 'local'),
             child: const ListTile(
               leading: Icon(Icons.history),
-              title: Text('Backups saved in this app'),
+              title: Text('Backups Saved In This App'),
               subtitle: Text(
                 'Only available if you exported on this install.',
                 style: TextStyle(fontSize: 12),
@@ -85,7 +86,7 @@ class _MoreScreenState extends State<MoreScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Restore this backup?'),
+        title: const Text('Restore This Backup?'),
         content: const Text(
             'This replaces ALL current data with the data from the selected '
             'backup. This cannot be undone.'),
@@ -117,7 +118,7 @@ class _MoreScreenState extends State<MoreScreen> {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('No in-app backups'),
+          title: const Text('No In-App Backups'),
           content: const Text(
               'There are no backups saved on this install. Use "Browse for a '
               'backup file" to restore one you saved elsewhere.'),
@@ -133,7 +134,7 @@ class _MoreScreenState extends State<MoreScreen> {
     final chosen = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Choose a backup'),
+        title: const Text('Choose A Backup'),
         children: [
           for (final b in backups)
             SimpleDialogOption(
@@ -185,10 +186,25 @@ class _MoreScreenState extends State<MoreScreen> {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.storefront_outlined),
-                  title: const Text('Business settings'),
+                  leading: const Icon(Icons.tune),
+                  title: const Text('App Settings'),
                   subtitle: Text(
-                    'Name, address, logo, payment QR, theme.',
+                    'Theme (Dark / Light) And Font Size.',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12),
+                  ),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const AppSettingsScreen()));
+                    setState(() {});
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.storefront_outlined),
+                  title: const Text('Business Settings'),
+                  subtitle: Text(
+                    'Name, Address, Logo, Payment QR, Owner, PAN.',
                     style: TextStyle(
                         color: AppColors.textSecondary, fontSize: 12),
                   ),
@@ -202,9 +218,9 @@ class _MoreScreenState extends State<MoreScreen> {
                 ListTile(
                   leading:
                       const Icon(Icons.cloud_upload_outlined),
-                  title: const Text('Export backup'),
+                  title: const Text('Export Backup'),
                   subtitle: Text(
-                    'Save all data as a file - you can send it to Google Drive or WhatsApp.',
+                    'Save All Data As A File - Send It To Drive Or WhatsApp.',
                     style: TextStyle(
                         color: AppColors.textSecondary, fontSize: 12),
                   ),
@@ -213,9 +229,9 @@ class _MoreScreenState extends State<MoreScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.settings_backup_restore),
-                  title: const Text('Restore backup'),
+                  title: const Text('Restore Backup'),
                   subtitle: Text(
-                    'Restore data from a backup saved on this phone.',
+                    'Restore Data From A Backup File.',
                     style: TextStyle(
                         color: AppColors.textSecondary, fontSize: 12),
                   ),

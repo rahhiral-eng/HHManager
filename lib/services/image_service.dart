@@ -88,7 +88,7 @@ class ImageService {
     final rowsBlockH = rows.length * rowH;
     const totalBarH = 100.0;
     final hasQr = qr != null || AppSettings.instance.upiId.isNotEmpty;
-    final footerH = hasQr ? 320.0 : 90.0;
+    final footerH = hasQr ? 520.0 : 220.0;
     final height = pad + headerH + rowsBlockH + 30 + totalBarH + footerH + pad;
 
     // ---- background ----
@@ -207,7 +207,7 @@ class ImageService {
 
     // ---- footer ----
     y += totalBarH + 26;
-    _text(canvas, 'Please pay before the due date.',
+    _text(canvas, 'Please Pay Before The Due Date.',
         offset: Offset(pad, y), size: 22, color: rowLabel);
     _text(canvas, 'Thank You!',
         offset: Offset(_w - pad - 260, y - 4), size: 28, color: gold,
@@ -216,8 +216,8 @@ class ImageService {
 
     // ---- payment QR + UPI ----
     if (qr != null || AppSettings.instance.upiId.isNotEmpty) {
-      y += 40;
-      final qrSize = 200.0;
+      y += 44;
+      final qrSize = 190.0;
       if (qr != null) {
         // White backing so dark-theme background doesn't ruin scannability.
         final bg = RRect.fromRectAndRadius(
@@ -232,7 +232,7 @@ class ImageService {
         );
       }
       final textX = qr != null ? pad + qrSize + 30 : pad;
-      _text(canvas, 'Scan to pay',
+      _text(canvas, 'Scan To Pay',
           offset: Offset(textX, y + 20), size: 26, color: gold,
           weight: FontWeight.w700);
       if (AppSettings.instance.upiId.isNotEmpty) {
@@ -240,6 +240,24 @@ class ImageService {
             offset: Offset(textX, y + 60), size: 22, color: rowLabel,
             maxWidth: _w - textX - pad);
       }
+      y += qrSize + 24;
+    } else {
+      y += 50;
+    }
+
+    // ---- owner / PAN block ----
+    final s2 = AppSettings.instance;
+    if (s2.owner.isNotEmpty) {
+      _text(canvas, 'Owner: ${s2.owner}',
+          offset: Offset(pad, y), size: 22, color: Colors.white,
+          weight: FontWeight.w600, maxWidth: _w - pad * 2);
+      y += 32;
+    }
+    if (s2.panNumber.isNotEmpty) {
+      _text(canvas, 'PAN: ${s2.panNumber}',
+          offset: Offset(pad, y), size: 20, color: rowLabel,
+          maxWidth: _w - pad * 2);
+      y += 30;
     }
 
     final picture = recorder.endRecording();

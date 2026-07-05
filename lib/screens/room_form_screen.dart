@@ -95,6 +95,19 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
+    // #2 - prevent duplicate room numbers.
+    final exists = await DBHelper.instance.roomNumberExists(
+      _roomNumber.text.trim(),
+      excludeId: widget.room?.id,
+    );
+    if (exists) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Room "${_roomNumber.text.trim()}" already exists. Use a different number.')));
+      return;
+    }
+
     final tenant = _tenantName.text.trim();
     final room = Room(
       id: widget.room?.id,
@@ -134,59 +147,62 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _field(_roomNumber, 'Room number',
+            _sectionHeader('Tenant & Room Details'),
+            _field(_roomNumber, 'Room Number',
                 required: true, keyboard: TextInputType.text),
-            _field(_tenantName, 'Tenant name (leave empty if vacant)'),
-            _field(_tenantPhone, 'Tenant phone (with or without +91)',
+            _field(_tenantName, 'Tenant Name (Leave Empty If Vacant)'),
+            _field(_tenantPhone, 'Tenant Phone (With Or Without +91)',
                 keyboard: TextInputType.phone),
-            _field(_basicRent, 'Basic rent (per month)',
+            _field(_deposit, 'Security Deposit',
+                keyboard: TextInputType.number),
+            _field(_openingBalance, 'Previous Balance (Opening, If Any)',
+                keyboard: TextInputType.number),
+            _sectionHeader('Rent & Fixed Monthly Charges'),
+            _field(_basicRent, 'Basic Rent (Per Month)',
                 required: true, keyboard: TextInputType.number),
-            _field(_rate, 'Electricity rate (per unit)',
+            _field(_parking, 'Parking (Per Month)',
+                keyboard: TextInputType.number),
+            _field(_maintenance, 'Maintenance (Per Month)',
+                keyboard: TextInputType.number),
+            _sectionHeader('Electricity'),
+            _field(_rate, 'Electricity Rate (Per Unit)',
                 required: true, keyboard: TextInputType.number),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8, top: 4),
-              child: Text('Gas (leave rate 0 if not used)',
-                  style: TextStyle(
-                      color: AppColors.gold, fontWeight: FontWeight.w700)),
-            ),
-            _field(_gasRate, 'Gas rate (per unit)',
+            _field(_openingReading, 'Electricity Meter Reading (Opening)',
                 keyboard: TextInputType.number),
-            _field(_gasReading, 'Gas meter reading (opening)',
+            _sectionHeader('Water (Leave Rate 0 If Not Used)'),
+            _field(_waterRate, 'Water Rate (Per Unit)',
                 keyboard: TextInputType.number),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8, top: 4),
-              child: Text('Water (leave rate 0 if not used)',
-                  style: TextStyle(
-                      color: AppColors.gold, fontWeight: FontWeight.w700)),
-            ),
-            _field(_waterRate, 'Water rate (per unit)',
+            _field(_waterReading, 'Water Meter Reading (Opening)',
                 keyboard: TextInputType.number),
-            _field(_waterReading, 'Water meter reading (opening)',
+            _sectionHeader('Gas (Leave Rate 0 If Not Used)'),
+            _field(_gasRate, 'Gas Rate (Per Unit)',
                 keyboard: TextInputType.number),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8, top: 4),
-              child: Text('Fixed monthly charges',
-                  style: TextStyle(
-                      color: AppColors.gold, fontWeight: FontWeight.w700)),
-            ),
-            _field(_parking, 'Parking (per month)',
+            _field(_gasReading, 'Gas Meter Reading (Opening)',
                 keyboard: TextInputType.number),
-            _field(_maintenance, 'Maintenance (per month)',
-                keyboard: TextInputType.number),
-            _field(_deposit, 'Security deposit',
-                keyboard: TextInputType.number),
-            _field(_openingReading, 'Electricity meter reading (opening)',
-                keyboard: TextInputType.number),
-            _field(_openingBalance, 'Previous balance (opening, if any)',
-                keyboard: TextInputType.number),
+            _sectionHeader('Other'),
             _field(_notes, 'Notes'),
             const SizedBox(height: 12),
             ElevatedButton.icon(
               onPressed: _save,
               icon: const Icon(Icons.save_outlined),
-              label: Text(isEdit ? 'Save changes' : 'Add room'),
+              label: Text(isEdit ? 'Save Changes' : 'Add Room'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 10),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: AppColors.gold,
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.3,
         ),
       ),
     );

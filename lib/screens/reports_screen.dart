@@ -18,7 +18,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   DateTime _month = DateTime.now();
   List<Bill> _bills = const [];
   List<Payment> _payments = const [];
-  List<Room> _pendingRooms = const [];
   bool _loading = true;
 
   String get _monthKey => Fmt.monthKey(_month);
@@ -33,12 +32,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     setState(() => _loading = true);
     final bills = await DBHelper.instance.getBillsForMonth(_monthKey);
     final payments = await DBHelper.instance.getPaymentsForMonth(_monthKey);
-    final rooms = await DBHelper.instance.getRooms();
     if (!mounted) return;
     setState(() {
       _bills = bills;
       _payments = payments;
-      _pendingRooms = rooms.where((r) => r.balance > 0).toList();
       _loading = false;
     });
   }
@@ -136,9 +133,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final billed = _bills.fold<double>(0, (s, b) => s + b.totalDue);
     final electricity =
         _bills.fold<double>(0, (s, b) => s + b.electricityCharge);
+    final gas = _bills.fold<double>(0, (s, b) => s + b.gasCharge);
+    final water = _bills.fold<double>(0, (s, b) => s + b.waterCharge);
     final collected = _payments.fold<double>(0, (s, p) => s + p.amount);
-    final pendingTotal =
-        _pendingRooms.fold<double>(0, (s, r) => s + r.balance);
+    // #9 - outstanding for the SELECTED month: sum of this month's bills that
+    // aren't fully paid (their remaining amount).
+    final monthOutstanding =
+        _bills.fold<double>(0, (s, b) => s + b.outstanding);
+    final unpaidThisMonth =
+        _bills.where((b) => b.status != BillStatus.paid).toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Reports')),
@@ -178,21 +181,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   childAspectRatio: 1.8,
                   children: [
                     StatCard(
-                        label: 'Billed this month',
+                        label: 'Billed This Month',
                         value: Fmt.money(billed),
                         icon: Icons.receipt_long_outlined),
                     StatCard(
-                        label: 'Collected this month',
+                        label: 'Collected This Month',
                         value: Fmt.money(collected),
                         icon: Icons.savings_outlined,
                         valueColor: AppColors.success),
                     StatCard(
-                        label: 'Electricity charges',
+                        label: 'Electricity Charges',
                         value: Fmt.money(electricity),
                         icon: Icons.bolt_outlined),
                     StatCard(
-                        label: 'Total outstanding',
-                        value: Fmt.money(pendingTotal),
+                        label: 'Gas Charges',
+                        value: Fmt.money(gas),
+                        icon: Icons.local_fire_department_outlined),
+                    StatCard(
+                        label: 'Water Charges',
+                        value: Fmt.money(water),
+                        icon: Icons.water_drop_outlined),
+                    StatCard(
+                        label: 'Outstanding This Month',
+                        value: Fmt.money(monthOutstanding),
                         icon: Icons.hourglass_bottom_outlined,
                         valueColor: AppColors.warning),
                   ],
@@ -200,38 +211,48 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 const SizedBox(height: 20),
                 _downloadCard(),
                 const SizedBox(height: 20),
-                const Padding(
-                  padding: EdgeInsets.only(left: 4),
-                  child: Text('Pending rent (all months)',
-                      style: TextStyle(
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text('Unpaid For ${Fmt.monthLabel(_monthKey)}',
+                      style: const TextStyle(
                           color: AppColors.gold,
                           fontSize: 16,
                           fontWeight: FontWeight.w700)),
                 ),
                 const SizedBox(height: 6),
-                if (_pendingRooms.isEmpty)
+                if (unpaidThisMonth.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(12),
-                    child: Text('Nothing pending. All rent collected!',
+                    child: Text('Nothing Pending For This Month!',
                         style: TextStyle(color: AppColors.success)),
                   )
                 else
-                  ..._pendingRooms.map(
-                    (r) => Card(
+                  ...unpaidThisMonth.map(
+                    (b) => Card(
                       child: ListTile(
                         dense: true,
                         leading: CircleAvatar(
                           backgroundColor: AppColors.background,
-                          child: Text(r.roomNumber,
+                          child: Text(b.roomNumber,
                               style: const TextStyle(
                                   color: AppColors.gold,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13)),
                         ),
                         title: Text(
-                            r.tenantName.isEmpty ? 'Vacant' : r.tenantName),
+                            b.tenantName.isEmpty ? 'Vacant' : b.tenantName),
+                        subtitle: Text(
+                          b.status == BillStatus.partial
+                              ? 'Partially paid'
+                              : 'Unpaid',
+                          style: TextStyle(
+                              color: b.status == BillStatus.partial
+                                  ? AppColors.warning
+                                  : AppColors.danger,
+                              fontSize: 11),
+                        ),
                         trailing: Text(
-                          Fmt.money(r.balance),
+                          Fmt.money(b.outstanding),
                           style: const TextStyle(
                               color: AppColors.warning,
                               fontWeight: FontWeight.w700),

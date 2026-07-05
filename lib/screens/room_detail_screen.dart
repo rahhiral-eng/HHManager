@@ -77,7 +77,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Change tenant'),
+        title: const Text('Change Tenant'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -114,7 +114,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               child: const Text('Cancel')),
           TextButton(
               onPressed: () => Navigator.pop(context, 'full'),
-              child: const Text('Edit full details')),
+              child: const Text('Edit Full Details')),
           ElevatedButton(
               onPressed: () => Navigator.pop(context, 'save'),
               child: const Text('Save')),
@@ -144,7 +144,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Mark room vacant?'),
+        title: const Text('Mark Room Vacant?'),
         content: Text(
           '${room.tenantName} will be moved to tenant history and the room '
           'will be marked vacant.'
@@ -156,7 +156,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               child: const Text('Cancel')),
           ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Mark vacant')),
+              child: const Text('Mark Vacant')),
         ],
       ),
     );
@@ -170,7 +170,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete room?'),
+        title: const Text('Delete Room?'),
         content: const Text(
             'This removes the room with all its bills, payments and tenant history. This cannot be undone.'),
         actions: [
@@ -349,7 +349,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
       await showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Bill already generated'),
+          title: const Text('Bill Already Generated'),
           content: Text(
             'A bill for ${Fmt.monthLabel(_monthKey)} has already been '
             'generated for Room ${room.roomNumber} '
@@ -367,7 +367,13 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     }
     await Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => ReadingEntryScreen(room: room)));
-    _load();
+    if (!mounted) return;
+    await _load();
+    // Extra safety: reload again on the next frame in case a nested route
+    // (bill detail -> send) committed changes just as we returned.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   Future<void> _paymentReceived(Room room) async {
@@ -376,7 +382,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
       await showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('No bill yet'),
+          title: const Text('No Bill Yet'),
           content: Text(
             'Generate the bill for ${Fmt.monthLabel(_monthKey)} first, '
             'then record the payment against it.',
@@ -406,7 +412,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
       await showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('No bill to send'),
+          title: const Text('No Bill To Send'),
           content: Text(
             'This month\'s bill (${Fmt.monthLabel(_monthKey)}) has not been '
             'generated yet for Room ${room.roomNumber}. Generate it first.',
@@ -485,7 +491,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
           onPressed:
               room.isOccupied ? () => _newReadingGuarded(room) : null,
           icon: const Icon(Icons.receipt_long_outlined),
-          label: const Text('New reading & generate bill'),
+          label: const Text('New Reading & Generate Bill'),
         ),
         const SizedBox(height: 8),
         SizedBox(
@@ -497,7 +503,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               foregroundColor: Colors.black,
             ),
             icon: const Icon(Icons.send),
-            label: const Text('Send bill on WhatsApp'),
+            label: const Text('Send Bill On WhatsApp'),
           ),
         ),
         const SizedBox(height: 8),
@@ -511,7 +517,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               foregroundColor: Colors.white,
             ),
             icon: const Icon(Icons.payments_outlined),
-            label: const Text('Payment received'),
+            label: const Text('Payment Received'),
           ),
         ),
         const SizedBox(height: 8),
@@ -526,7 +532,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                   }
                 : null,
             icon: const Icon(Icons.add_card_outlined),
-            label: const Text('Extra charges (damage / repair)'),
+            label: const Text('Extra Charges (Damage / Repair)'),
           ),
         ),
         const SizedBox(height: 8),
@@ -549,7 +555,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                     side: const BorderSide(color: AppColors.danger),
                   ),
                   icon: const Icon(Icons.door_front_door_outlined),
-                  label: const Text('Mark vacant'),
+                  label: const Text('Mark Vacant'),
                 ),
               ),
             ],

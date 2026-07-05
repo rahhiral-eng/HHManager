@@ -59,7 +59,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget build(BuildContext context) {
     final bill = widget.bill;
     return Scaffold(
-      appBar: AppBar(title: const Text('Record payment')),
+      appBar: AppBar(title: const Text('Record Payment')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

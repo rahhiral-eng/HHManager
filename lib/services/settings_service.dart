@@ -19,7 +19,9 @@ class AppSettings extends ChangeNotifier {
   String phone = '+91 92121 52250';
   String address = 'Rangpuri, South West Delhi, New Delhi - 110037';
   String upiId = '';
+  String panNumber = '';
   String themeMode = 'dark'; // 'dark' | 'light'
+  double fontScale = 1.0; // 0.85 .. 1.3
 
   String? logoPath; // absolute path to custom logo, or null -> asset
   String? qrPath; // absolute path to payment QR image, or null
@@ -35,7 +37,9 @@ class AppSettings extends ChangeNotifier {
     phone = s['phone'] ?? phone;
     address = s['address'] ?? address;
     upiId = s['upi_id'] ?? upiId;
+    panNumber = s['pan_number'] ?? panNumber;
     themeMode = s['theme_mode'] ?? themeMode;
+    fontScale = double.tryParse(s['font_scale'] ?? '') ?? 1.0;
     logoPath = (s['logo_path'] ?? '').isEmpty ? null : s['logo_path'];
     qrPath = (s['qr_path'] ?? '').isEmpty ? null : s['qr_path'];
     _loaded = true;
@@ -49,6 +53,7 @@ class AppSettings extends ChangeNotifier {
     required String phone,
     required String address,
     required String upiId,
+    required String panNumber,
   }) async {
     this.businessName = businessName.trim();
     this.tagline = tagline.trim();
@@ -56,12 +61,20 @@ class AppSettings extends ChangeNotifier {
     this.phone = phone.trim();
     this.address = address.trim();
     this.upiId = upiId.trim();
+    this.panNumber = panNumber.trim();
     await DBHelper.instance.setSetting('business_name', this.businessName);
     await DBHelper.instance.setSetting('tagline', this.tagline);
     await DBHelper.instance.setSetting('owner', this.owner);
     await DBHelper.instance.setSetting('phone', this.phone);
     await DBHelper.instance.setSetting('address', this.address);
     await DBHelper.instance.setSetting('upi_id', this.upiId);
+    await DBHelper.instance.setSetting('pan_number', this.panNumber);
+    notifyListeners();
+  }
+
+  Future<void> setFontScale(double scale) async {
+    fontScale = scale;
+    await DBHelper.instance.setSetting('font_scale', scale.toString());
     notifyListeners();
   }
 

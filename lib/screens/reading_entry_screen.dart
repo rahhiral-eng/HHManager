@@ -130,23 +130,23 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Reading is lower than previous'),
+        title: const Text('Reading Is Lower Than Previous'),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, 'replaced'),
             child: const ListTile(
-                leading: Icon(Icons.swap_horiz), title: Text('Meter replaced')),
+                leading: Icon(Icons.swap_horiz), title: Text('Meter Replaced')),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, 'reset'),
             child: const ListTile(
-                leading: Icon(Icons.restart_alt), title: Text('Meter reset')),
+                leading: Icon(Icons.restart_alt), title: Text('Meter Reset')),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, 'wrong'),
             child: const ListTile(
                 leading: Icon(Icons.backspace_outlined),
-                title: Text('Wrong entry - re-enter')),
+                title: Text('Wrong Entry - Re-Enter')),
           ),
         ],
       ),
@@ -172,7 +172,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
       await showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Bill already generated'),
+          title: const Text('Bill Already Generated'),
           content: Text(
             'A bill for ${Fmt.monthLabel(monthKey)} already exists for '
             'Room ${room.roomNumber} (${existing.billNumber}).',
@@ -206,7 +206,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Generate bill?'),
+        title: const Text('Generate Bill?'),
         content: Text(
           'Total due will be ${Fmt.money(_grandTotal ?? 0)}'
           '${_extraTotal > 0 ? ' (includes ${Fmt.money(_extraTotal)} extra charges)' : ''}. '
@@ -218,7 +218,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
               child: const Text('Cancel')),
           ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Generate bill')),
+              child: const Text('Generate Bill')),
         ],
       ),
     );
@@ -317,7 +317,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
               child: TextButton.icon(
                 onPressed: () => setState(() => _mode = 'normal'),
                 icon: const Icon(Icons.undo, size: 18),
-                label: const Text('Back to normal reading'),
+                label: const Text('Back To Normal Reading'),
               ),
             ),
           if (room.hasGas) ...[

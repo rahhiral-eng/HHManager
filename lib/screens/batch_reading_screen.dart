@@ -135,7 +135,7 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
               child: const Text('Cancel')),
           ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Generate all')),
+              child: const Text('Generate All')),
         ],
       ),
     );
@@ -163,7 +163,7 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Enter all readings')),
+      appBar: AppBar(title: const Text('Enter All Readings')),
       body: _loading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.gold))

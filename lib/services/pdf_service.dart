@@ -101,8 +101,155 @@ class PdfService {
 
   /// One PDF containing every bill in a given list, one bill per page.
   /// Used for "download all bills" (current month, or last N months).
+  /// Builds the full list of widgets for one bill (used by both the single
+  /// bill PDF and the combined all-rooms PDF, so they always match).
+  static List<pw.Widget> _billWidgets(
+      Bill b, pw.MemoryImage logo, pw.MemoryImage? qr) {
+    final s = AppSettings.instance;
+    return [
+      _header(logo, 'RENT BILL'),
+      pw.SizedBox(height: 8),
+      pw.Divider(color: _gold, thickness: 1.2),
+      pw.SizedBox(height: 4),
+      pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Text('Bill No: ${b.billNumber}',
+              style: pw.TextStyle(fontSize: 9, color: _grey)),
+          pw.Text('Date: ${Fmt.date(DateTime.parse(b.billDate))}',
+              style: pw.TextStyle(fontSize: 9, color: _grey)),
+        ],
+      ),
+      pw.SizedBox(height: 10),
+      pw.Container(
+        padding: const pw.EdgeInsets.all(8),
+        decoration: pw.BoxDecoration(
+          color: _lightGold,
+          borderRadius: pw.BorderRadius.circular(4),
+        ),
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text('Tenant: ${b.tenantName}',
+                style: pw.TextStyle(
+                    fontSize: 11, fontWeight: pw.FontWeight.bold)),
+            pw.Text('Room: ${b.roomNumber}',
+                style: pw.TextStyle(
+                    fontSize: 11, fontWeight: pw.FontWeight.bold)),
+          ],
+        ),
+      ),
+      pw.SizedBox(height: 12),
+      pw.Text('Month: ${Fmt.monthLabel(b.monthKey)}',
+          style: pw.TextStyle(fontSize: 10, color: _grey)),
+      pw.SizedBox(height: 4),
+      _section('Rent & Fixed Charges'),
+      _kv('Basic Rent', Fmt.moneyRs(b.basicRent)),
+      if (b.parking > 0) _kv('Parking', Fmt.moneyRs(b.parking)),
+      if (b.maintenance > 0) _kv('Maintenance', Fmt.moneyRs(b.maintenance)),
+      _section('Electricity'),
+      _kv('Previous Reading', Fmt.reading(b.previousReading)),
+      _kv('Current Reading', Fmt.reading(b.currentReading)),
+      _kv('Units Consumed', Fmt.reading(b.units)),
+      _kv('Electricity Charges', Fmt.moneyRs(b.electricityCharge)),
+      if (b.gasCharge > 0) ...[
+        _section('Gas'),
+        _kv('Previous Reading', Fmt.reading(b.gasPrev)),
+        _kv('Current Reading', Fmt.reading(b.gasCurr)),
+        _kv('Units Consumed', Fmt.reading(b.gasUnits)),
+        _kv('Gas Charges', Fmt.moneyRs(b.gasCharge)),
+      ],
+      if (b.waterCharge > 0) ...[
+        _section('Water'),
+        _kv('Previous Reading', Fmt.reading(b.waterPrev)),
+        _kv('Current Reading', Fmt.reading(b.waterCurr)),
+        _kv('Units Consumed', Fmt.reading(b.waterUnits)),
+        _kv('Water Charges', Fmt.moneyRs(b.waterCharge)),
+      ],
+      if (b.extraItems.isNotEmpty) ...[
+        _section('Extra Charges'),
+        for (final e in b.extraItems) _kv(e.label, Fmt.moneyRs(e.amount)),
+      ],
+      pw.SizedBox(height: 4),
+      _kv('Previous Balance', Fmt.moneyRs(b.previousBalance)),
+      pw.SizedBox(height: 10),
+      pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: pw.BoxDecoration(
+          color: _gold,
+          borderRadius: pw.BorderRadius.circular(4),
+        ),
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text('TOTAL AMOUNT DUE',
+                style: pw.TextStyle(
+                    fontSize: 12,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white)),
+            pw.Text(Fmt.moneyRs(b.totalDue),
+                style: pw.TextStyle(
+                    fontSize: 13,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white)),
+          ],
+        ),
+      ),
+      pw.SizedBox(height: 14),
+      if (qr != null || s.upiId.isNotEmpty)
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            if (qr != null) pw.Image(qr, width: 90, height: 90),
+            pw.SizedBox(width: 12),
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('Scan to Pay',
+                    style: pw.TextStyle(
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                        color: _dark)),
+                if (s.upiId.isNotEmpty)
+                  pw.Text('UPI: ${s.upiId}',
+                      style: pw.TextStyle(fontSize: 9, color: _grey)),
+              ],
+            ),
+          ],
+        ),
+      pw.SizedBox(height: 14),
+      pw.Divider(color: _grey),
+      pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.end,
+        children: [
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              if (s.owner.isNotEmpty)
+                pw.Text('Owner: ${s.owner}',
+                    style: pw.TextStyle(fontSize: 9, color: _dark)),
+              if (s.panNumber.isNotEmpty)
+                pw.Text('PAN: ${s.panNumber}',
+                    style: pw.TextStyle(fontSize: 9, color: _grey)),
+              if (s.phone.isNotEmpty)
+                pw.Text(s.phone,
+                    style: pw.TextStyle(fontSize: 9, color: _grey)),
+            ],
+          ),
+          pw.Text('Thank You!',
+              style: pw.TextStyle(
+                  fontSize: 11,
+                  fontStyle: pw.FontStyle.italic,
+                  color: _gold)),
+        ],
+      ),
+    ];
+  }
+
   static Future<Uint8List> combinedBillsPdf(List<Bill> bills) async {
     final logo = await _logo();
+    final qr = await _qr();
     final doc = pw.Document();
 
     if (bills.isEmpty) {
@@ -115,88 +262,10 @@ class PdfService {
     }
 
     for (final b in bills) {
-      doc.addPage(pw.Page(
+      doc.addPage(pw.MultiPage(
         pageFormat: PdfPageFormat.a5,
         margin: const pw.EdgeInsets.all(24),
-        build: (ctx) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-          children: [
-            _header(logo, 'RENT BILL'),
-            pw.SizedBox(height: 8),
-            pw.Divider(color: _gold, thickness: 1.2),
-            pw.SizedBox(height: 4),
-            pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text('Bill No: ${b.billNumber}',
-                    style: pw.TextStyle(fontSize: 9, color: _grey)),
-                pw.Text('Date: ${Fmt.date(DateTime.parse(b.billDate))}',
-                    style: pw.TextStyle(fontSize: 9, color: _grey)),
-              ],
-            ),
-            pw.SizedBox(height: 10),
-            pw.Container(
-              padding: const pw.EdgeInsets.all(8),
-              decoration: pw.BoxDecoration(
-                color: _lightGold,
-                borderRadius: pw.BorderRadius.circular(4),
-              ),
-              child: pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Text('Tenant: ${b.tenantName}',
-                      style: pw.TextStyle(
-                          fontSize: 11, fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Room: ${b.roomNumber}',
-                      style: pw.TextStyle(
-                          fontSize: 11, fontWeight: pw.FontWeight.bold)),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-            pw.Text('Month: ${Fmt.monthLabel(b.monthKey)}',
-                style: pw.TextStyle(fontSize: 10, color: _grey)),
-            pw.SizedBox(height: 6),
-            _kv('Basic Rent', Fmt.moneyRs(b.basicRent)),
-            _kv('Previous Meter Reading', Fmt.reading(b.previousReading)),
-            _kv('Current Meter Reading', Fmt.reading(b.currentReading)),
-            _kv('Units Consumed', Fmt.reading(b.units)),
-            _kv('Electricity Charges', Fmt.moneyRs(b.electricityCharge)),
-            _kv('Previous Balance', Fmt.moneyRs(b.previousBalance)),
-            pw.SizedBox(height: 10),
-            pw.Container(
-              padding:
-                  const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: pw.BoxDecoration(
-                color: _gold,
-                borderRadius: pw.BorderRadius.circular(4),
-              ),
-              child: pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Text('TOTAL AMOUNT DUE',
-                      style: pw.TextStyle(
-                          fontSize: 12,
-                          fontWeight: pw.FontWeight.bold,
-                          color: PdfColors.white)),
-                  pw.Text(Fmt.moneyRs(b.totalDue),
-                      style: pw.TextStyle(
-                          fontSize: 13,
-                          fontWeight: pw.FontWeight.bold,
-                          color: PdfColors.white)),
-                ],
-              ),
-            ),
-            pw.Spacer(),
-            pw.Center(
-              child: pw.Text('Thank You!',
-                  style: pw.TextStyle(
-                      fontSize: 10,
-                      fontStyle: pw.FontStyle.italic,
-                      color: _gold)),
-            ),
-          ],
-        ),
+        build: (ctx) => _billWidgets(b, logo, qr),
       ));
     }
 
@@ -207,145 +276,12 @@ class PdfService {
   static Future<Uint8List> billPdf(Bill b) async {
     final logo = await _logo();
     final qr = await _qr();
-    final s = AppSettings.instance;
     final doc = pw.Document();
-
-    doc.addPage(pw.Page(
+    doc.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a5,
       margin: const pw.EdgeInsets.all(24),
-      build: (ctx) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [
-          _header(logo, 'RENT BILL'),
-          pw.SizedBox(height: 8),
-          pw.Divider(color: _gold, thickness: 1.2),
-          pw.SizedBox(height: 4),
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text('Bill No: ${b.billNumber}',
-                  style: pw.TextStyle(fontSize: 9, color: _grey)),
-              pw.Text('Date: ${Fmt.date(DateTime.parse(b.billDate))}',
-                  style: pw.TextStyle(fontSize: 9, color: _grey)),
-            ],
-          ),
-          pw.SizedBox(height: 10),
-          pw.Container(
-            padding: const pw.EdgeInsets.all(8),
-            decoration: pw.BoxDecoration(
-              color: _lightGold,
-              borderRadius: pw.BorderRadius.circular(4),
-            ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text('Tenant: ${b.tenantName}',
-                    style: pw.TextStyle(
-                        fontSize: 11, fontWeight: pw.FontWeight.bold)),
-                pw.Text('Room: ${b.roomNumber}',
-                    style: pw.TextStyle(
-                        fontSize: 11, fontWeight: pw.FontWeight.bold)),
-              ],
-            ),
-          ),
-          pw.SizedBox(height: 12),
-          pw.Text('Month: ${Fmt.monthLabel(b.monthKey)}',
-              style: pw.TextStyle(fontSize: 10, color: _grey)),
-          pw.SizedBox(height: 4),
-          _section('Rent & Fixed Charges'),
-          _kv('Basic Rent', Fmt.moneyRs(b.basicRent)),
-          if (b.parking > 0) _kv('Parking', Fmt.moneyRs(b.parking)),
-          if (b.maintenance > 0)
-            _kv('Maintenance', Fmt.moneyRs(b.maintenance)),
-          _section('Electricity'),
-          _kv('Previous Reading', Fmt.reading(b.previousReading)),
-          _kv('Current Reading', Fmt.reading(b.currentReading)),
-          _kv('Units Consumed', Fmt.reading(b.units)),
-          _kv('Electricity Charges', Fmt.moneyRs(b.electricityCharge)),
-          if (b.gasCharge > 0) ...[
-            _section('Gas'),
-            _kv('Previous Reading', Fmt.reading(b.gasPrev)),
-            _kv('Current Reading', Fmt.reading(b.gasCurr)),
-            _kv('Units Consumed', Fmt.reading(b.gasUnits)),
-            _kv('Gas Charges', Fmt.moneyRs(b.gasCharge)),
-          ],
-          if (b.waterCharge > 0) ...[
-            _section('Water'),
-            _kv('Previous Reading', Fmt.reading(b.waterPrev)),
-            _kv('Current Reading', Fmt.reading(b.waterCurr)),
-            _kv('Units Consumed', Fmt.reading(b.waterUnits)),
-            _kv('Water Charges', Fmt.moneyRs(b.waterCharge)),
-          ],
-          if (b.extraItems.isNotEmpty) ...[
-            _section('Extra Charges'),
-            for (final e in b.extraItems)
-              _kv(e.label, Fmt.moneyRs(e.amount)),
-          ],
-          pw.SizedBox(height: 4),
-          _kv('Previous Balance', Fmt.moneyRs(b.previousBalance)),
-          pw.SizedBox(height: 10),
-          pw.Container(
-            padding:
-                const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: pw.BoxDecoration(
-              color: _gold,
-              borderRadius: pw.BorderRadius.circular(4),
-            ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text('TOTAL AMOUNT DUE',
-                    style: pw.TextStyle(
-                        fontSize: 12,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.white)),
-                pw.Text(Fmt.moneyRs(b.totalDue),
-                    style: pw.TextStyle(
-                        fontSize: 13,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.white)),
-              ],
-            ),
-          ),
-          pw.Spacer(),
-          if (qr != null || s.upiId.isNotEmpty)
-            pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.center,
-              children: [
-                if (qr != null) pw.Image(qr, width: 70, height: 70),
-                pw.SizedBox(width: 10),
-                pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text('Scan to pay',
-                        style: pw.TextStyle(
-                            fontSize: 9,
-                            fontWeight: pw.FontWeight.bold,
-                            color: _dark)),
-                    if (s.upiId.isNotEmpty)
-                      pw.Text('UPI: ${s.upiId}',
-                          style: pw.TextStyle(fontSize: 9, color: _grey)),
-                  ],
-                ),
-              ],
-            ),
-          pw.SizedBox(height: 8),
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text('Please pay at the earliest.',
-                  style: pw.TextStyle(fontSize: 9, color: _grey)),
-              pw.Text('Thank You!',
-                  style: pw.TextStyle(
-                      fontSize: 10,
-                      fontStyle: pw.FontStyle.italic,
-                      color: _gold)),
-            ],
-          ),
-        ],
-      ),
+      build: (ctx) => _billWidgets(b, logo, qr),
     ));
-
     return doc.save();
   }
 

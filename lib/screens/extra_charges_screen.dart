@@ -41,7 +41,7 @@ class _ExtraChargesScreenState extends State<ExtraChargesScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Add extra charge'),
+        title: const Text('Add Extra Charge'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -91,11 +91,11 @@ class _ExtraChargesScreenState extends State<ExtraChargesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Extra charges - Room ${widget.room.roomNumber}')),
+      appBar: AppBar(title: Text('Extra Charges - Room ${widget.room.roomNumber}')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add),
-        label: const Text('Add charge'),
+        label: const Text('Add Charge'),
       ),
       body: _loading
           ? const Center(

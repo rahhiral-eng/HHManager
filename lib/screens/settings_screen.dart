@@ -27,10 +27,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       TextEditingController(text: s.address);
   late final TextEditingController _upi =
       TextEditingController(text: s.upiId);
+  late final TextEditingController _pan =
+      TextEditingController(text: s.panNumber);
 
   @override
   void dispose() {
-    for (final c in [_name, _tagline, _owner, _phone, _address, _upi]) {
+    for (final c in [_name, _tagline, _owner, _phone, _address, _upi, _pan]) {
       c.dispose();
     }
     super.dispose();
@@ -44,10 +46,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       phone: _phone.text,
       address: _address.text,
       upiId: _upi.text,
+      panNumber: _pan.text,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Settings saved.')));
+        .showSnackBar(const SnackBar(content: Text('Settings Saved.')));
   }
 
   Future<void> _pickLogo() async {
@@ -67,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Business settings')),
+      appBar: AppBar(title: const Text('Business Settings')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -113,17 +116,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          _field(_name, 'Business / house name'),
+          _field(_name, 'Business / House Name'),
           _field(_tagline, 'Tagline (e.g. COMFORT. TRUST. HOME.)'),
-          _field(_owner, 'Owner name'),
+          _field(_owner, 'Owner Name'),
           _field(_phone, 'Phone'),
           _field(_address, 'Address'),
-          _field(_upi, 'UPI ID (for text bills & QR link)'),
+          _field(_upi, 'UPI ID (For Text Bills & QR Link)'),
+          _field(_pan, 'PAN Number (Shown On Bills)'),
           const SizedBox(height: 8),
           ElevatedButton.icon(
             onPressed: _save,
             icon: const Icon(Icons.save_outlined),
-            label: const Text('Save settings'),
+            label: const Text('Save Settings'),
           ),
         ],
       ),
