@@ -20,9 +20,9 @@ dependencies:
   file_picker: ^8.1.2
 
 dependency_overrides:
-  # Newer flutter_plugin_android_lifecycle requires compileSdk 36, which
-  # conflicts with plugins built against 34. Pin to a 2.0.x that targets 34.
-  flutter_plugin_android_lifecycle: 2.0.17
+  # Pin to a version new enough to avoid the removed v1 embedding (Registrar)
+  # but old enough not to force compileSdk 36. 2.0.22 targets SDK 34.
+  flutter_plugin_android_lifecycle: 2.0.22
 
 dev_dependencies:
   flutter_lints: ^4.0.0
