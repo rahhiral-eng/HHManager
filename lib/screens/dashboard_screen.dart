@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
@@ -81,7 +83,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.asset('assets/logo.png', width: 34, height: 34),
+              child: _brandLogo(34),
             ),
             const SizedBox(width: 10),
             Expanded(child: Text(AppSettings.instance.businessName)),
@@ -148,6 +150,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
     );
+  }
+
+  Widget _brandLogo(double size) {
+    final path = AppSettings.instance.logoPath;
+    if (path != null && File(path).existsSync()) {
+      return Image.file(File(path),
+          width: size, height: size, fit: BoxFit.cover);
+    }
+    return Image.asset('assets/logo.png', width: size, height: size);
   }
 
   Widget _collectionHero() {

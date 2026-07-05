@@ -263,16 +263,13 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
                 children: [
                   Text('Tenant: ${room.tenantName}',
                       style: const TextStyle(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Previous reading: ${Fmt.reading(room.lastReading)}',
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
-                  if (room.balance > 0)
+                  if (room.balance > 0) ...[
+                    const SizedBox(height: 6),
                     Text(
                       'Previous balance: ${Fmt.money(room.balance)}',
                       style: const TextStyle(color: AppColors.warning),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -281,8 +278,9 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
           TextField(
             controller: _currentC,
             keyboardType: TextInputType.number,
-            decoration:
-                const InputDecoration(labelText: 'Current meter reading'),
+            decoration: InputDecoration(
+                labelText:
+                    'Electricity current reading (prev ${Fmt.reading(room.lastReading)})'),
             onChanged: (_) => setState(() {}),
           ),
           if (_mode == 'replaced') ...[

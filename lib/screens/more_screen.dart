@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
@@ -28,18 +30,97 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   Future<void> _restore() async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Restore backup'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'browse'),
+            child: const ListTile(
+              leading: Icon(Icons.folder_open_outlined),
+              title: Text('Browse for a backup file'),
+              subtitle: Text(
+                'Pick a backup from anywhere - Downloads, Google Drive, '
+                'SD card, etc. Use this after reinstalling.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'local'),
+            child: const ListTile(
+              leading: Icon(Icons.history),
+              title: Text('Backups saved in this app'),
+              subtitle: Text(
+                'Only available if you exported on this install.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (choice == 'browse') {
+      await _confirmRestore(browse: true);
+    } else if (choice == 'local') {
+      await _restoreFromLocalList();
+    }
+  }
+
+  Future<void> _confirmRestore({required bool browse, String? path}) async {
+    if (browse) {
+      // Pick the file first, then confirm (so cancel in the picker is silent).
+      setState(() => _busy = true);
+      final ok = await BackupService.browseAndRestore();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (!ok) return; // cancelled or failed silently
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Backup restored. Please close and reopen the app to see it.')));
+      return;
+    }
+
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restore this backup?'),
+        content: const Text(
+            'This replaces ALL current data with the data from the selected '
+            'backup. This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Restore')),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    setState(() => _busy = true);
+    final ok = await BackupService.restoreFrom(path!);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ok
+            ? 'Backup restored. Please close and reopen the app to see it.'
+            : 'Restore failed.')));
+  }
+
+  Future<void> _restoreFromLocalList() async {
     final backups = await BackupService.listBackups();
     if (!mounted) return;
     if (backups.isEmpty) {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('No backups found'),
+          title: const Text('No in-app backups'),
           content: const Text(
-              'There are no backups on this phone yet.\n\n'
-              'Tip: use "Export backup" to create one. To restore a backup '
-              'you saved elsewhere (e.g. Google Drive), copy it into this '
-              'phone\'s storage first - saved backups appear here.'),
+              'There are no backups saved on this install. Use "Browse for a '
+              'backup file" to restore one you saved elsewhere.'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -66,34 +147,7 @@ class _MoreScreenState extends State<MoreScreen> {
       ),
     );
     if (chosen == null) return;
-
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restore this backup?'),
-        content: const Text(
-            'This replaces ALL current data with the data from the selected '
-            'backup. This cannot be undone.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
-          ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Restore')),
-        ],
-      ),
-    );
-    if (sure != true) return;
-
-    setState(() => _busy = true);
-    final ok = await BackupService.restoreFrom(chosen);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ok
-            ? 'Backup restored. Please close and reopen the app to see it.'
-            : 'Restore failed.')));
+    await _confirmRestore(browse: false, path: chosen);
   }
 
   @override
@@ -106,7 +160,9 @@ class _MoreScreenState extends State<MoreScreen> {
           Center(
             child: Column(
               children: [
-                Image.asset('assets/logo.png', width: 130),
+                (AppSettings.instance.logoPath != null && File(AppSettings.instance.logoPath!).existsSync())
+                    ? Image.file(File(AppSettings.instance.logoPath!), width: 130, height: 130, fit: BoxFit.contain)
+                    : Image.asset('assets/logo.png', width: 130),
                 const SizedBox(height: 6),
                 Text(
                   AppSettings.instance.businessName,

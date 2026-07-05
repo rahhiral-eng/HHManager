@@ -81,6 +81,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   const Text('Branding images',
                       style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Logo: square image, 512 x 512 px recommended (PNG with '
+                    'transparent background looks best).\n'
+                    'Payment QR: square image, 500 x 500 px or larger, '
+                    'cropped tight to the QR code.',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 11),
+                  ),
                   const SizedBox(height: 12),
                   Row(
                     children: [

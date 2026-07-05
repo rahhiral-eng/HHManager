@@ -113,7 +113,14 @@ class ShareService {
   /// Shares the bill in the chosen format and marks it sent.
   /// - text: opens the tenant's WhatsApp chat directly with the bill text.
   /// - pdf/image: shares the file (WhatsApp appears in the share sheet).
+  /// The bill is marked sent because the user chose to send it (regardless of
+  /// what they do in WhatsApp / the share sheet afterwards).
   static Future<void> sendBill(Bill b, BillFormat format) async {
+    // Mark sent first so the status is committed even if the external app
+    // launch reports an ambiguous result.
+    if (b.id != null) {
+      await DBHelper.instance.markBillSent(b.id!);
+    }
     if (format == BillFormat.text) {
       await whatsAppText(b);
       return;
@@ -122,24 +129,20 @@ class ShareService {
     try {
       await Share.shareXFiles([xfile], text: billText(b));
     } catch (_) {
-      // ignore share errors; still mark as attempted below
-    }
-    if (b.id != null) {
-      await DBHelper.instance.markBillSent(b.id!);
+      // ignore share errors; already marked sent above
     }
   }
 
-  /// Opens the tenant's WhatsApp chat directly (text only) and marks sent.
+  /// Opens the tenant's WhatsApp chat directly (text only).
   static Future<bool> whatsAppText(Bill b) async {
+    if (b.id != null) await DBHelper.instance.markBillSent(b.id!);
     var phone = b.tenantPhone.replaceAll(RegExp(r'[^0-9]'), '');
     if (phone.length == 10) phone = '91$phone';
     final text = Uri.encodeComponent(billText(b));
     final uri = phone.isEmpty
         ? Uri.parse('https://wa.me/?text=$text')
         : Uri.parse('https://wa.me/$phone?text=$text');
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (ok && b.id != null) await DBHelper.instance.markBillSent(b.id!);
-    return ok;
+    return launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   /// Share one PDF containing many bills (all rooms), for the given label.

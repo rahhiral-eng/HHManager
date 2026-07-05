@@ -79,11 +79,21 @@ class AppSettings extends ChangeNotifier {
   }
 
   /// Copies a picked image into app storage and records it as the logo.
+  /// Uses a unique filename each time so Flutter's image cache never shows a
+  /// stale previous logo, and deletes the old file to save space.
   Future<void> setLogoFromFile(String sourcePath) async {
     final dir = await _brandDir();
     final ext = p.extension(sourcePath);
-    final dest = File('${dir.path}/logo$ext');
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final dest = File('${dir.path}/logo_$stamp$ext');
     await File(sourcePath).copy(dest.path);
+    // Remove previous logo file if any.
+    final old = logoPath;
+    if (old != null && old != dest.path && File(old).existsSync()) {
+      try {
+        await File(old).delete();
+      } catch (_) {}
+    }
     logoPath = dest.path;
     await DBHelper.instance.setSetting('logo_path', dest.path);
     notifyListeners();
@@ -92,8 +102,15 @@ class AppSettings extends ChangeNotifier {
   Future<void> setQrFromFile(String sourcePath) async {
     final dir = await _brandDir();
     final ext = p.extension(sourcePath);
-    final dest = File('${dir.path}/qr$ext');
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final dest = File('${dir.path}/qr_$stamp$ext');
     await File(sourcePath).copy(dest.path);
+    final old = qrPath;
+    if (old != null && old != dest.path && File(old).existsSync()) {
+      try {
+        await File(old).delete();
+      } catch (_) {}
+    }
     qrPath = dest.path;
     await DBHelper.instance.setSetting('qr_path', dest.path);
     notifyListeners();

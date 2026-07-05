@@ -27,10 +27,20 @@ class ImageService {
     return frame.image;
   }
 
+  static Future<ui.Image?> _qr() async {
+    final path = AppSettings.instance.qrPath;
+    if (path == null || !File(path).existsSync()) return null;
+    final bytes = await File(path).readAsBytes();
+    final codec = await ui.instantiateImageCodec(bytes);
+    final frame = await codec.getNextFrame();
+    return frame.image;
+  }
+
   static const double _w = 1080;
 
   static Future<Uint8List> billImage(Bill b) async {
     final logo = await _logo();
+    final qr = await _qr();
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
 
@@ -77,7 +87,8 @@ class ImageService {
     const rowH = 62.0;
     final rowsBlockH = rows.length * rowH;
     const totalBarH = 100.0;
-    const footerH = 90.0;
+    final hasQr = qr != null || AppSettings.instance.upiId.isNotEmpty;
+    final footerH = hasQr ? 320.0 : 90.0;
     final height = pad + headerH + rowsBlockH + 30 + totalBarH + footerH + pad;
 
     // ---- background ----
@@ -202,6 +213,34 @@ class ImageService {
         offset: Offset(_w - pad - 260, y - 4), size: 28, color: gold,
         weight: FontWeight.w700, maxWidth: 260, alignRight: true,
         italic: true);
+
+    // ---- payment QR + UPI ----
+    if (qr != null || AppSettings.instance.upiId.isNotEmpty) {
+      y += 40;
+      final qrSize = 200.0;
+      if (qr != null) {
+        // White backing so dark-theme background doesn't ruin scannability.
+        final bg = RRect.fromRectAndRadius(
+            Rect.fromLTWH(pad - 8, y - 8, qrSize + 16, qrSize + 16),
+            const Radius.circular(10));
+        canvas.drawRRect(bg, Paint()..color = Colors.white);
+        canvas.drawImageRect(
+          qr,
+          Rect.fromLTWH(0, 0, qr.width.toDouble(), qr.height.toDouble()),
+          Rect.fromLTWH(pad, y, qrSize, qrSize),
+          Paint(),
+        );
+      }
+      final textX = qr != null ? pad + qrSize + 30 : pad;
+      _text(canvas, 'Scan to pay',
+          offset: Offset(textX, y + 20), size: 26, color: gold,
+          weight: FontWeight.w700);
+      if (AppSettings.instance.upiId.isNotEmpty) {
+        _text(canvas, 'UPI: ${AppSettings.instance.upiId}',
+            offset: Offset(textX, y + 60), size: 22, color: rowLabel,
+            maxWidth: _w - textX - pad);
+      }
+    }
 
     final picture = recorder.endRecording();
     final img = await picture.toImage(_w.toInt(), height.toInt());

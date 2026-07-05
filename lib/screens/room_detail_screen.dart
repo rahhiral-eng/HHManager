@@ -59,25 +59,36 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
 
   Future<void> _changeTenant() async {
     final room = _room!;
+
+    // Adding a tenant to a vacant room: open the full room form so rent,
+    // electricity rate, gas/water, parking, etc. can all be set fresh - they
+    // may differ from the previous tenant.
+    if (!room.isOccupied) {
+      final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => RoomFormScreen(room: room),
+      ));
+      if (saved == true) _load();
+      return;
+    }
+
     final nameC = TextEditingController();
     final phoneC = TextEditingController();
 
-    final result = await showDialog<bool>(
+    final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(room.isOccupied ? 'Change tenant' : 'Add tenant'),
+        title: const Text('Change tenant'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (room.isOccupied)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  '${room.tenantName} will be moved to tenant history.',
-                  style: TextStyle(
-                      color: AppColors.textSecondary, fontSize: 13),
-                ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                '${room.tenantName} will be moved to tenant history.',
+                style: TextStyle(
+                    color: AppColors.textSecondary, fontSize: 13),
               ),
+            ),
             TextField(
               controller: nameC,
               decoration: const InputDecoration(labelText: 'New tenant name'),
@@ -88,22 +99,43 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(labelText: 'Phone'),
             ),
+            const SizedBox(height: 12),
+            Text(
+              'To also change rent or unit rates for the new tenant, use '
+              '"Edit room" after saving.',
+              style: TextStyle(
+                  color: AppColors.textSecondary, fontSize: 11),
+            ),
           ],
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(context, 'cancel'),
               child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, 'full'),
+              child: const Text('Edit full details')),
           ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(context, 'save'),
               child: const Text('Save')),
         ],
       ),
     );
 
-    if (result == true && nameC.text.trim().isNotEmpty) {
+    if (result == 'save' && nameC.text.trim().isNotEmpty) {
       await DBHelper.instance.changeTenant(room, nameC.text, phoneC.text);
       _load();
+    } else if (result == 'full') {
+      // Swap tenant first, then open the full form to adjust rates.
+      if (nameC.text.trim().isNotEmpty) {
+        await DBHelper.instance.changeTenant(room, nameC.text, phoneC.text);
+      }
+      final refreshed = await DBHelper.instance.getRoom(room.id!);
+      if (!mounted) return;
+      final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => RoomFormScreen(room: refreshed ?? room),
+      ));
+      if (saved == true || nameC.text.trim().isNotEmpty) _load();
     }
   }
 
