@@ -14,7 +14,7 @@ import '../database/db_helper.dart';
 /// documents folder, so no external file-picker dependency is needed.
 class BackupService {
   static Future<String> _dbPath() async =>
-      p.join(await getDatabasesPath(), 'rentora.db');
+      p.join(await getDatabasesPath(), 'rentavya.db');
 
   static Future<Directory> _backupDir() async {
     final docs = await getApplicationDocumentsDirectory();
@@ -34,11 +34,11 @@ class BackupService {
     final stamp = DateFormat('yyyy-MM-dd_HHmm').format(DateTime.now());
     final dir = await _backupDir();
     final copy =
-        await source.copy('${dir.path}/Rentora_Backup_$stamp.db');
+        await source.copy('${dir.path}/Rentavya_Backup_$stamp.db');
 
     await Share.shareXFiles(
       [XFile(copy.path)],
-      text: "Rentora backup ($stamp)",
+      text: "Rentavya backup ($stamp)",
     );
     return true;
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../database/db_helper.dart';
+import '../services/settings_service.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 
@@ -95,16 +96,21 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // #2 - prevent duplicate room numbers.
+    // Property this room belongs to: keep existing on edit, else active one.
+    final propId =
+        widget.room?.propertyId ?? AppSettings.instance.activePropertyId;
+
+    // Duplicate room numbers are blocked only WITHIN the same property.
     final exists = await DBHelper.instance.roomNumberExists(
       _roomNumber.text.trim(),
       excludeId: widget.room?.id,
+      propertyId: propId,
     );
     if (exists) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
-              'Room "${_roomNumber.text.trim()}" already exists. Use a different number.')));
+              'Room "${_roomNumber.text.trim()}" already exists in this property. Use a different number.')));
       return;
     }
 
@@ -127,6 +133,7 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
       maintenance: _num(_maintenance),
       status: tenant.isEmpty ? RoomStatus.vacant : RoomStatus.occupied,
       notes: _notes.text.trim(),
+      propertyId: propId,
     );
 
     if (isEdit) {

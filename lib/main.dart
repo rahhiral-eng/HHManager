@@ -6,11 +6,11 @@ import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const RentoraApp());
+  runApp(const RentavyaApp());
 }
 
-class RentoraApp extends StatelessWidget {
-  const RentoraApp({super.key});
+class RentavyaApp extends StatelessWidget {
+  const RentavyaApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +20,7 @@ class RentoraApp extends StatelessWidget {
         final isLight = AppSettings.instance.themeMode == 'light';
         final scale = AppSettings.instance.fontScale;
         return MaterialApp(
-          title: "Rentora",
+          title: "Rentavya",
           debugShowCheckedModeBanner: false,
           theme: isLight ? AppTheme.light : AppTheme.dark,
           builder: (context, child) {

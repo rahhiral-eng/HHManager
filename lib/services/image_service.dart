@@ -154,11 +154,11 @@ class ImageService {
     _text(canvas, 'Bill No:   ${b.billNumber}',
         offset: Offset(pad, y), size: 24, color: rowLabel);
     _text(canvas, 'Tenant',
-        offset: Offset(_w - pad - 260, y - 30), size: 20, color: rowLabel,
-        maxWidth: 260, alignRight: true);
+        offset: Offset(_w - pad - 420, y - 42), size: 20, color: rowLabel,
+        maxWidth: 420, alignRight: true);
     _text(canvas, b.tenantName,
-        offset: Offset(_w - pad - 260, y), size: 26, color: Colors.white,
-        weight: FontWeight.w700, maxWidth: 260, alignRight: true);
+        offset: Offset(_w - pad - 420, y - 12), size: 40, color: Colors.white,
+        weight: FontWeight.w800, maxWidth: 420, alignRight: true);
     y += 36;
     _text(canvas, 'Date:      ${Fmt.date(DateTime.parse(b.billDate))}',
         offset: Offset(pad, y), size: 24, color: rowLabel);

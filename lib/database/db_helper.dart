@@ -21,9 +21,9 @@ class DBHelper {
   }
 
   Future<Database> _init() async {
-    final dbPath = join(await getDatabasesPath(), 'rentora.db');
+    final dbPath = join(await getDatabasesPath(), 'rentavya.db');
     return openDatabase(dbPath,
-        version: 4, onCreate: _onCreate, onUpgrade: _onUpgrade);
+        version: 5, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
@@ -84,6 +84,24 @@ class DBHelper {
     if (oldV < 4) {
       await _migrateToProperties(db);
     }
+    if (oldV < 5) {
+      await _createExpensesTable(db);
+    }
+  }
+
+  Future<void> _createExpensesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        property_id INTEGER NOT NULL DEFAULT 0,
+        title TEXT NOT NULL DEFAULT '',
+        amount REAL NOT NULL DEFAULT 0,
+        category TEXT NOT NULL DEFAULT 'General',
+        month_key TEXT NOT NULL DEFAULT '',
+        date TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT ''
+      )
+    ''');
   }
 
   /// v3 -> v4: introduce multiple properties. Creates the properties table,
@@ -301,6 +319,7 @@ class DBHelper {
     });
     await db.insert('settings',
         {'key': 'active_property_id', 'value': '$propId'});
+    await _createExpensesTable(db);
   }
 
   // ------------------------------------------------------------ Properties
@@ -403,19 +422,19 @@ class DBHelper {
     return Room.fromMap(rows.first);
   }
 
-  /// True if another room already uses this room number (case-insensitive).
-  /// [excludeId] lets an edit skip matching itself.
-  Future<bool> roomNumberExists(String roomNumber, {int? excludeId}) async {
+  /// True if another room in the SAME property already uses this room number
+  /// (case-insensitive). Different properties may reuse the same number.
+  Future<bool> roomNumberExists(String roomNumber,
+      {int? excludeId, required int propertyId}) async {
     final d = await db;
-    final rows = await d.query(
-      'rooms',
-      where: excludeId == null
-          ? 'LOWER(TRIM(room_number)) = ?'
-          : 'LOWER(TRIM(room_number)) = ? AND id != ?',
-      whereArgs: excludeId == null
-          ? [roomNumber.trim().toLowerCase()]
-          : [roomNumber.trim().toLowerCase(), excludeId],
-    );
+    final where = StringBuffer('LOWER(TRIM(room_number)) = ? AND property_id = ?');
+    final args = <Object?>[roomNumber.trim().toLowerCase(), propertyId];
+    if (excludeId != null) {
+      where.write(' AND id != ?');
+      args.add(excludeId);
+    }
+    final rows =
+        await d.query('rooms', where: where.toString(), whereArgs: args);
     return rows.isNotEmpty;
   }
 
@@ -977,12 +996,66 @@ class DBHelper {
     return rows.map(Payment.fromMap).toList();
   }
 
-  Future<List<Payment>> getPaymentsForMonth(String monthKey) async {
+  Future<List<Payment>> getPaymentsForMonth(String monthKey,
+      {int? propertyId}) async {
     final d = await db;
-    final rows = await d.query('payments',
-        where: 'payment_date LIKE ?', whereArgs: ['$monthKey%'],
-        orderBy: 'id DESC');
+    if (propertyId == null) {
+      final rows = await d.query('payments',
+          where: 'payment_date LIKE ?',
+          whereArgs: ['$monthKey%'],
+          orderBy: 'id DESC');
+      return rows.map(Payment.fromMap).toList();
+    }
+    // Scope to a property by joining payments -> rooms.
+    final rows = await d.rawQuery(
+      'SELECT p.* FROM payments p JOIN rooms r ON p.room_id = r.id '
+      'WHERE p.payment_date LIKE ? AND r.property_id = ? ORDER BY p.id DESC',
+      ['$monthKey%', propertyId],
+    );
     return rows.map(Payment.fromMap).toList();
+  }
+
+  // ------------------------------------------------------------- Expenses
+
+  Future<List<Expense>> getExpensesForMonth(String monthKey,
+      {int? propertyId}) async {
+    final d = await db;
+    final rows = propertyId == null
+        ? await d.query('expenses',
+            where: 'month_key = ?', whereArgs: [monthKey], orderBy: 'id DESC')
+        : await d.query('expenses',
+            where: 'month_key = ? AND property_id = ?',
+            whereArgs: [monthKey, propertyId],
+            orderBy: 'id DESC');
+    return rows.map(Expense.fromMap).toList();
+  }
+
+  Future<double> expensesTotalForMonth(String monthKey,
+      {int? propertyId}) async {
+    final d = await db;
+    final rows = propertyId == null
+        ? await d.rawQuery(
+            'SELECT COALESCE(SUM(amount),0) AS s FROM expenses WHERE month_key = ?',
+            [monthKey])
+        : await d.rawQuery(
+            'SELECT COALESCE(SUM(amount),0) AS s FROM expenses WHERE month_key = ? AND property_id = ?',
+            [monthKey, propertyId]);
+    return (rows.first['s'] as num).toDouble();
+  }
+
+  Future<int> insertExpense(Expense e) async {
+    final d = await db;
+    return d.insert('expenses', e.toMap()..remove('id'));
+  }
+
+  Future<void> updateExpense(Expense e) async {
+    final d = await db;
+    await d.update('expenses', e.toMap(), where: 'id = ?', whereArgs: [e.id]);
+  }
+
+  Future<void> deleteExpense(int id) async {
+    final d = await db;
+    await d.delete('expenses', where: 'id = ?', whereArgs: [id]);
   }
 
   // --------------------------------------------------------------- Stats

@@ -142,10 +142,10 @@ class PdfService {
           children: [
             pw.Text('Tenant: ${b.tenantName}',
                 style: pw.TextStyle(
-                    fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                    fontSize: 14, fontWeight: pw.FontWeight.bold)),
             pw.Text('Room: ${b.roomNumber}',
                 style: pw.TextStyle(
-                    fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                    fontSize: 14, fontWeight: pw.FontWeight.bold)),
           ],
         ),
       ),

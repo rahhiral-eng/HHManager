@@ -1,4 +1,4 @@
-# Rentora (v1.0)
+# Rentavya (v1.0)
 
 Smart rent management app — rent, electricity, gas, and water billing for rental rooms across multiple properties. Flutter, Material 3, premium Black & Gold. Works 100% offline using SQLite.
 

@@ -527,3 +527,48 @@ class Property {
         createdAt: (m['created_at'] ?? '') as String,
       );
 }
+
+/// A property expense for a given month (repairs, salaries, supplies, etc.).
+class Expense {
+  final int? id;
+  final int propertyId;
+  final String title;
+  final double amount;
+  final String category;
+  final String monthKey; // yyyy-MM
+  final String date; // ISO
+  final String notes;
+
+  const Expense({
+    this.id,
+    required this.propertyId,
+    required this.title,
+    required this.amount,
+    this.category = 'General',
+    required this.monthKey,
+    required this.date,
+    this.notes = '',
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'property_id': propertyId,
+        'title': title,
+        'amount': amount,
+        'category': category,
+        'month_key': monthKey,
+        'date': date,
+        'notes': notes,
+      };
+
+  factory Expense.fromMap(Map<String, dynamic> m) => Expense(
+        id: m['id'] as int?,
+        propertyId: (m['property_id'] as int?) ?? 0,
+        title: (m['title'] ?? '') as String,
+        amount: (m['amount'] as num?)?.toDouble() ?? 0,
+        category: (m['category'] ?? 'General') as String,
+        monthKey: (m['month_key'] ?? '') as String,
+        date: (m['date'] ?? '') as String,
+        notes: (m['notes'] ?? '') as String,
+      );
+}
