@@ -25,12 +25,7 @@ jobs:
           cache: true
 
       - name: Generate Android platform files
-        run: flutter create --org com.hooda --project-name hoodas_homes_manager --platforms android .
-
-      - name: Show original project build.gradle.kts
-        run: |
-          echo "===== BEFORE: android/build.gradle.kts ====="
-          cat android/build.gradle.kts
+        run: flutter create --org com.rentavya --project-name rentavya --platforms android .
 
       - name: Force app compileSdk/targetSdk to 36
         run: |
@@ -38,32 +33,43 @@ jobs:
           sed -i -E 's/compileSdk\s*=\s*[^\n]+/compileSdk = 36/' "$F"
           sed -i -E 's/targetSdk\s*=\s*[^\n]+/targetSdk = 36/' "$F"
 
-      - name: Force ALL plugin subprojects to compileSdk 36
+      - name: Force all plugin modules to compileSdk 36
         run: |
-          python3 - <<'PY'
-          f = 'android/build.gradle.kts'
-          s = open(f).read()
-          hook = '''
+          cat >> android/build.gradle.kts <<'GRADLE'
+
           subprojects {
-              plugins.withId("com.android.library") {
-                  extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
-                      compileSdk = 36
-                  }
-              }
-              plugins.withId("com.android.application") {
-                  extensions.configure<com.android.build.gradle.AppExtension>("android") {
-                      compileSdkVersion(36)
+              afterEvaluate {
+                  val ext = extensions.findByName("android")
+                  if (ext is com.android.build.gradle.BaseExtension) {
+                      ext.compileSdkVersion(36)
+                      println("HHM: set compileSdk 36 on ${'$'}{project.name}")
                   }
               }
           }
-          '''
-          # Only append if not already present
-          if 'plugins.withId("com.android.library")' not in s:
-              s = s + "\n" + hook
-              open(f, 'w').write(s)
-          print("===== AFTER: android/build.gradle.kts =====")
-          print(s)
-          PY
+          GRADLE
+          echo "===== project build.gradle.kts =====" && cat android/build.gradle.kts
+
+      - name: Ensure AGP is on the classpath for the cast
+        run: |
+          # The BaseExtension cast needs the Android Gradle Plugin available to
+          # the settings/buildscript classpath. Flutter's template already
+          # applies it, so nothing extra is needed here; this step is a marker.
+          echo "AGP provided by Flutter template."
+
+      - name: Add storage permission to manifest
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          if ! grep -q "READ_EXTERNAL_STORAGE" "$M"; then
+            sed -i 's#<manifest \(.*\)>#<manifest \1>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>#' "$M"
+          fi
+          echo "===== AndroidManifest.xml =====" && cat "$M"
+
+      - name: Set app display name to Rentavya
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          # Replace whatever android:label the template generated with Rentavya.
+          sed -i -E 's/android:label="[^"]*"/android:label="Rentavya"/' "$M"
+          echo "===== label set =====" && grep android:label "$M"
 
       - name: Get dependencies
         run: flutter pub get
@@ -77,5 +83,5 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HoodasHomesManager-v1.6
+          name: Rentavya-v1.0
           path: build/app/outputs/flutter-apk/app-release.apk
