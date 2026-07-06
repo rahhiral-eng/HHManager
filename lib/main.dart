@@ -6,11 +6,11 @@ import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const HoodasHomesApp());
+  runApp(const RentoraApp());
 }
 
-class HoodasHomesApp extends StatelessWidget {
-  const HoodasHomesApp({super.key});
+class RentoraApp extends StatelessWidget {
+  const RentoraApp({super.key});
 
   @override
   Widget build(BuildContext context) {

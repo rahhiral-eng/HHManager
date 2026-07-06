@@ -1,14 +1,5 @@
 import 'package:intl/intl.dart';
 
-/// Property details (PRD section 2).
-class Property {
-  static const String name = "Hooda's Homes";
-  static const String owner = 'Ramesh Kumar Hooda';
-  static const String phone = '+91 92121 52250';
-  static const String address =
-      'Rangpuri, South West Delhi, New Delhi - 110037';
-}
-
 class Fmt {
   static final NumberFormat _money = NumberFormat('#,##0.##', 'en_IN');
 

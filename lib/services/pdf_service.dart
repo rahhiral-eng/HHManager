@@ -10,7 +10,7 @@ import '../models/models.dart';
 import 'settings_service.dart';
 
 /// Builds the tenant-facing PDF bill and period statements, both branded
-/// with the Hooda's Homes logo. Per the PRD, bills never show the rate per
+/// with the property logo. Per the PRD, bills never show the rate per
 /// unit, amount paid, or balance after payment.
 class PdfService {
   static Future<pw.MemoryImage> _logo() async {

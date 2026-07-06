@@ -21,7 +21,7 @@ class DBHelper {
   }
 
   Future<Database> _init() async {
-    final dbPath = join(await getDatabasesPath(), 'hoodas_homes.db');
+    final dbPath = join(await getDatabasesPath(), 'rentora.db');
     return openDatabase(dbPath,
         version: 4, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
@@ -107,7 +107,7 @@ class DBHelper {
     // Read existing global branding from settings to seed the first property.
     final sRows = await db.query('settings');
     final s = {for (final r in sRows) r['key'] as String: r['value'] as String};
-    final name = s['business_name'] ?? "Hooda's Homes";
+    final name = s['business_name'] ?? 'My Property';
     final prefix = _derivePrefix(name);
 
     final propId = await db.insert('properties', {
@@ -290,7 +290,7 @@ class DBHelper {
     ''');
     // Seed one default property so a fresh install has an active property.
     final propId = await db.insert('properties', {
-      'name': "Hooda's Homes",
+      'name': 'My Property',
       'tagline': 'COMFORT. TRUST. HOME.',
       'address': '',
       'upi_id': '',

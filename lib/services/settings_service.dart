@@ -16,7 +16,7 @@ class AppSettings extends ChangeNotifier {
   static final AppSettings instance = AppSettings._();
 
   // Global
-  String owner = 'Ramesh Kumar Hooda';
+  String owner = '';
   String phone = '+91 92121 52250';
   String panNumber = '';
   String themeMode = 'dark'; // 'dark' | 'light'
@@ -24,7 +24,7 @@ class AppSettings extends ChangeNotifier {
 
   // Active-property branding (mirrors the active property row)
   int activePropertyId = 0;
-  String businessName = "Hooda's Homes";
+  String businessName = 'My Property';
   String tagline = 'COMFORT. TRUST. HOME.';
   String address = '';
   String upiId = '';

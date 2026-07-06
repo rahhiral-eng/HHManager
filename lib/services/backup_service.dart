@@ -14,7 +14,7 @@ import '../database/db_helper.dart';
 /// documents folder, so no external file-picker dependency is needed.
 class BackupService {
   static Future<String> _dbPath() async =>
-      p.join(await getDatabasesPath(), 'hoodas_homes.db');
+      p.join(await getDatabasesPath(), 'rentora.db');
 
   static Future<Directory> _backupDir() async {
     final docs = await getApplicationDocumentsDirectory();

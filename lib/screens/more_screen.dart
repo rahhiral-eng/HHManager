@@ -174,7 +174,7 @@ class _MoreScreenState extends State<MoreScreen> {
                       fontWeight: FontWeight.w800),
                 ),
                 Text(
-                  'Version 1.2',
+                  'Version 1.0',
                   style: TextStyle(
                       color: AppColors.textSecondary, fontSize: 12),
                 ),
