@@ -33,29 +33,6 @@ jobs:
           sed -i -E 's/compileSdk\s*=\s*[^\n]+/compileSdk = 36/' "$F"
           sed -i -E 's/targetSdk\s*=\s*[^\n]+/targetSdk = 36/' "$F"
 
-      - name: Force all plugin modules to compileSdk 36
-        run: |
-          cat >> android/build.gradle.kts <<'GRADLE'
-
-          subprojects {
-              afterEvaluate {
-                  val ext = extensions.findByName("android")
-                  if (ext is com.android.build.gradle.BaseExtension) {
-                      ext.compileSdkVersion(36)
-                      println("HHM: set compileSdk 36 on ${'$'}{project.name}")
-                  }
-              }
-          }
-          GRADLE
-          echo "===== project build.gradle.kts =====" && cat android/build.gradle.kts
-
-      - name: Ensure AGP is on the classpath for the cast
-        run: |
-          # The BaseExtension cast needs the Android Gradle Plugin available to
-          # the settings/buildscript classpath. Flutter's template already
-          # applies it, so nothing extra is needed here; this step is a marker.
-          echo "AGP provided by Flutter template."
-
       - name: Add storage permission to manifest
         run: |
           M=android/app/src/main/AndroidManifest.xml
