@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../database/db_helper.dart';
 import '../services/settings_service.dart';
+import '../widgets/property_switcher.dart';
 import '../models/models.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
@@ -162,7 +163,7 @@ class _BillsScreenState extends State<BillsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Bills')),
+      appBar: AppBar(title: PropertySwitcherTitle(fallbackTitle: 'Bills', onChanged: _load)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           final changed = await Navigator.of(context).push<bool>(
@@ -276,17 +277,27 @@ class _BillsScreenState extends State<BillsScreen> {
                                       ),
                                     ),
                                     IconButton(
-                                      tooltip: 'Send on WhatsApp',
-                                      icon: const Icon(Icons.send,
-                                          color: AppColors.gold, size: 20),
-                                      onPressed: () async {
-                                        final format =
-                                            await pickBillFormat(context);
-                                        if (format == null) return;
-                                        await ShareService.sendBill(
-                                            bill, format);
-                                        _load();
-                                      },
+                                      tooltip: bill.status == BillStatus.paid
+                                          ? 'Paid - sharing disabled'
+                                          : 'Send on WhatsApp',
+                                      icon: Icon(Icons.send,
+                                          color: bill.status ==
+                                                  BillStatus.paid
+                                              ? AppColors.textSecondary
+                                              : AppColors.gold,
+                                          size: 20),
+                                      onPressed: bill.status ==
+                                              BillStatus.paid
+                                          ? null
+                                          : () async {
+                                              final format =
+                                                  await pickBillFormat(
+                                                      context);
+                                              if (format == null) return;
+                                              await ShareService.sendBill(
+                                                  bill, format);
+                                              _load();
+                                            },
                                     ),
                                   ],
                                 ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../database/db_helper.dart';
 import '../services/settings_service.dart';
+import '../widgets/property_switcher.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/quick_pay.dart';
@@ -53,7 +54,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Rooms')),
+      appBar: AppBar(title: PropertySwitcherTitle(fallbackTitle: 'Rooms', onChanged: _load)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           await Navigator.of(context).push(

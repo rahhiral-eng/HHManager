@@ -16,8 +16,9 @@ class AppSettings extends ChangeNotifier {
   static final AppSettings instance = AppSettings._();
 
   // Global
+  String brandName = 'My Brand';
   String owner = '';
-  String phone = '+91 92121 52250';
+  String phone = '';
   String panNumber = '';
   String themeMode = 'dark'; // 'dark' | 'light'
   double fontScale = 1.0; // 0.85 .. 1.3
@@ -36,6 +37,7 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> load() async {
     final s = await DBHelper.instance.getSettings();
+    brandName = s['brand_name'] ?? brandName;
     owner = s['owner'] ?? owner;
     phone = s['phone'] ?? phone;
     panNumber = s['pan_number'] ?? panNumber;
@@ -75,40 +77,23 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Saves branding: name/tagline/address/upi to the ACTIVE property;
-  /// owner/phone/pan to global settings.
-  Future<void> saveBranding({
-    required String businessName,
-    required String tagline,
+  /// Saves global owner details: brand name, owner, phone, PAN.
+  /// (Per-property name/tagline/address/UPI/logo/QR are edited in the
+  /// property form, not here.)
+  Future<void> saveOwnerDetails({
+    required String brandName,
     required String owner,
     required String phone,
-    required String address,
-    required String upiId,
     required String panNumber,
   }) async {
-    this.businessName = businessName.trim();
-    this.tagline = tagline.trim();
-    this.address = address.trim();
-    this.upiId = upiId.trim();
+    this.brandName = brandName.trim();
     this.owner = owner.trim();
     this.phone = phone.trim();
     this.panNumber = panNumber.trim();
-
-    // Global
+    await DBHelper.instance.setSetting('brand_name', this.brandName);
     await DBHelper.instance.setSetting('owner', this.owner);
     await DBHelper.instance.setSetting('phone', this.phone);
     await DBHelper.instance.setSetting('pan_number', this.panNumber);
-
-    // Per-property
-    final prop = await DBHelper.instance.getProperty(activePropertyId);
-    if (prop != null) {
-      await DBHelper.instance.updateProperty(prop.copyWith(
-        name: this.businessName,
-        tagline: this.tagline,
-        address: this.address,
-        upiId: this.upiId,
-      ));
-    }
     notifyListeners();
   }
 

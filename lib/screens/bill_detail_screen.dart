@@ -187,21 +187,22 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              // Sharing is always allowed (a paid bill can be re-sent as a
-              // receipt) - matches the quick-share action in the Bills list.
-              onPressed: () async {
-                final format = await pickBillFormat(context);
-                if (format == null) return;
-                try {
-                  await ShareService.sendBill(bill, format);
-                  _load();
-                } catch (_) {
-                  _snack('Could not share the bill.');
-                }
-              },
+              // Disabled once the bill is fully paid (matches the Bills list).
+              onPressed: _isPaid
+                  ? null
+                  : () async {
+                      final format = await pickBillFormat(context);
+                      if (format == null) return;
+                      try {
+                        await ShareService.sendBill(bill, format);
+                        _load();
+                      } catch (_) {
+                        _snack('Could not share the bill.');
+                      }
+                    },
               icon: const Icon(Icons.send),
               label: Text(_isPaid
-                  ? 'Share Receipt On WhatsApp'
+                  ? 'Paid - Sharing Disabled'
                   : 'Share On WhatsApp'),
             ),
           ),

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../models/models.dart';
 import '../services/backup_service.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
@@ -261,20 +262,40 @@ class _MoreScreenState extends State<MoreScreen> {
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Property',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 15)),
-                  const SizedBox(height: 8),
-                  Text('Owner: ${AppSettings.instance.owner}',
-                      style: TextStyle(color: AppColors.textSecondary)),
-                  Text('Phone: ${AppSettings.instance.phone}',
-                      style: TextStyle(color: AppColors.textSecondary)),
-                  Text('Address: ${AppSettings.instance.address}',
-                      style: TextStyle(color: AppColors.textSecondary)),
-                ],
+              child: FutureBuilder<List<Property>>(
+                future: DBHelper.instance.getProperties(),
+                builder: (context, snap) {
+                  final props = snap.data ?? const <Property>[];
+                  final s = AppSettings.instance;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Owner Details',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 15)),
+                      const SizedBox(height: 8),
+                      if (s.brandName.isNotEmpty)
+                        _kv('Brand', s.brandName),
+                      _kv('Owner Name',
+                          s.owner.isEmpty ? 'Not set' : s.owner),
+                      _kv('Phone Number',
+                          s.phone.isEmpty ? 'Not set' : s.phone),
+                      _kv('PAN Number',
+                          s.panNumber.isEmpty ? 'Not set' : s.panNumber),
+                      _kv('Properties', '${props.length}'),
+                      if (props.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, left: 2),
+                          child: Text(
+                            props.map((p) => p.name).join(', '),
+                            style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -282,4 +303,22 @@ class _MoreScreenState extends State<MoreScreen> {
       ),
     );
   }
+
+  Widget _kv(String k, String v) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 120,
+              child: Text(k,
+                  style: TextStyle(color: AppColors.textSecondary)),
+            ),
+            Expanded(
+              child: Text(v,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      );
 }

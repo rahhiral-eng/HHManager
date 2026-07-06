@@ -1,4 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../database/db_helper.dart';
 import '../models/models.dart';
@@ -197,6 +202,27 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   late final _prefix =
       TextEditingController(text: widget.property?.prefix ?? '');
 
+  late String? _logoPath = (widget.property?.logoPath ?? '').isEmpty
+      ? null
+      : widget.property!.logoPath;
+  late String? _qrPath =
+      (widget.property?.qrPath ?? '').isEmpty ? null : widget.property!.qrPath;
+
+  final _picker = ImagePicker();
+
+  Future<String?> _pickImage(String kind) async {
+    final x = await _picker.pickImage(source: ImageSource.gallery);
+    if (x == null) return null;
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory('${docs.path}/branding');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    final ext = p.extension(x.path);
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final dest = File('${dir.path}/${kind}_$stamp$ext');
+    await File(x.path).copy(dest.path);
+    return dest.path;
+  }
+
   @override
   void dispose() {
     for (final c in [_name, _tagline, _address, _upi, _prefix]) {
@@ -232,6 +258,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         address: _address.text.trim(),
         upiId: _upi.text.trim(),
         prefix: prefix,
+        logoPath: _logoPath ?? '',
+        qrPath: _qrPath ?? '',
       ));
     } else {
       await DBHelper.instance.insertProperty(Property(
@@ -240,7 +268,13 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         address: _address.text.trim(),
         upiId: _upi.text.trim(),
         prefix: prefix,
+        logoPath: _logoPath ?? '',
+        qrPath: _qrPath ?? '',
       ));
+    }
+    // If we edited the active property, refresh its cached branding.
+    if (isEdit && widget.property!.id == AppSettings.instance.activePropertyId) {
+      await AppSettings.instance.refreshActiveProperty();
     }
     if (!mounted) return;
     Navigator.of(context).pop(true);
@@ -259,18 +293,78 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
           _field(_address, 'Address'),
           _field(_upi, 'UPI ID (For This Property)'),
           _field(_prefix, 'Bill Prefix (e.g. HH, DH) - Auto If Blank'),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          const Text('Property Logo & Payment QR',
+              style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
           Text(
-            'Logo and payment QR for this property can be set from Business '
-            'Settings while this property is active. Owner name and PAN are '
-            'shared across all properties.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            'Logo: square, 512 x 512 px. QR: square, 500 x 500 px or larger. '
+            'These appear on this property\'s bills.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _imageBox('Logo', _logoPath, () async {
+                final path = await _pickImage('logo');
+                if (path != null) setState(() => _logoPath = path);
+              }),
+              const SizedBox(width: 16),
+              _imageBox('Payment QR', _qrPath, () async {
+                final path = await _pickImage('qr');
+                if (path != null) setState(() => _qrPath = path);
+              }),
+            ],
           ),
           const SizedBox(height: 14),
           ElevatedButton.icon(
             onPressed: _save,
             icon: const Icon(Icons.save_outlined),
             label: Text(isEdit ? 'Save Changes' : 'Add Property'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _imageBox(String label, String? path, VoidCallback onTap) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          InkWell(
+            onTap: onTap,
+            child: Container(
+              height: 110,
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.gold.withOpacity(0.4)),
+              ),
+              child: (path != null && File(path).existsSync())
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.file(File(path), fit: BoxFit.contain),
+                    )
+                  : Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.add_photo_alternate_outlined,
+                              color: AppColors.gold),
+                          const SizedBox(height: 4),
+                          Text('Tap To Set',
+                              style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11)),
+                        ],
+                      ),
+                    ),
+            ),
           ),
         ],
       ),
