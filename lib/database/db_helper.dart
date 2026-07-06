@@ -23,7 +23,7 @@ class DBHelper {
   Future<Database> _init() async {
     final dbPath = join(await getDatabasesPath(), 'hoodas_homes.db');
     return openDatabase(dbPath,
-        version: 3, onCreate: _onCreate, onUpgrade: _onUpgrade);
+        version: 4, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
@@ -81,6 +81,93 @@ class DBHelper {
         await db.execute('ALTER TABLE bills ADD COLUMN $col');
       }
     }
+    if (oldV < 4) {
+      await _migrateToProperties(db);
+    }
+  }
+
+  /// v3 -> v4: introduce multiple properties. Creates the properties table,
+  /// seeds ONE property from the existing global branding, and assigns all
+  /// existing rooms/bills to it. Adds per-bill branding snapshot columns.
+  Future<void> _migrateToProperties(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS properties (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL DEFAULT '',
+        tagline TEXT NOT NULL DEFAULT '',
+        address TEXT NOT NULL DEFAULT '',
+        upi_id TEXT NOT NULL DEFAULT '',
+        logo_path TEXT NOT NULL DEFAULT '',
+        qr_path TEXT NOT NULL DEFAULT '',
+        prefix TEXT NOT NULL DEFAULT 'HH',
+        created_at TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+
+    // Read existing global branding from settings to seed the first property.
+    final sRows = await db.query('settings');
+    final s = {for (final r in sRows) r['key'] as String: r['value'] as String};
+    final name = s['business_name'] ?? "Hooda's Homes";
+    final prefix = _derivePrefix(name);
+
+    final propId = await db.insert('properties', {
+      'name': name,
+      'tagline': s['tagline'] ?? '',
+      'address': s['address'] ?? '',
+      'upi_id': s['upi_id'] ?? '',
+      'logo_path': s['logo_path'] ?? '',
+      'qr_path': s['qr_path'] ?? '',
+      'prefix': prefix,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+
+    // property_id on rooms and bills.
+    await db.execute(
+        'ALTER TABLE rooms ADD COLUMN property_id INTEGER NOT NULL DEFAULT 0');
+    await db.execute(
+        'ALTER TABLE bills ADD COLUMN property_id INTEGER NOT NULL DEFAULT 0');
+    await db.update('rooms', {'property_id': propId});
+    await db.update('bills', {'property_id': propId});
+
+    // Per-bill branding snapshot so historical bills stay correct.
+    for (final col in [
+      'biz_name TEXT NOT NULL DEFAULT \'\'',
+      'biz_tagline TEXT NOT NULL DEFAULT \'\'',
+      'biz_address TEXT NOT NULL DEFAULT \'\'',
+      'biz_upi TEXT NOT NULL DEFAULT \'\'',
+      'biz_logo TEXT NOT NULL DEFAULT \'\'',
+      'biz_qr TEXT NOT NULL DEFAULT \'\'',
+    ]) {
+      await db.execute('ALTER TABLE bills ADD COLUMN $col');
+    }
+    // Backfill existing bills with the seed property's branding.
+    await db.update('bills', {
+      'biz_name': name,
+      'biz_tagline': s['tagline'] ?? '',
+      'biz_address': s['address'] ?? '',
+      'biz_upi': s['upi_id'] ?? '',
+      'biz_logo': s['logo_path'] ?? '',
+      'biz_qr': s['qr_path'] ?? '',
+    });
+
+    // Remember the active property.
+    await db.insert('settings', {'key': 'active_property_id', 'value': '$propId'},
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static String _derivePrefix(String name) {
+    final words = name
+        .replaceAll(RegExp(r"[^A-Za-z ]"), '')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return 'HH';
+    if (words.length == 1) {
+      return words.first.substring(0, words.first.length >= 2 ? 2 : 1)
+          .toUpperCase();
+    }
+    return (words[0][0] + words[1][0]).toUpperCase();
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -102,7 +189,8 @@ class DBHelper {
         water_rate REAL NOT NULL DEFAULT 0,
         water_reading REAL NOT NULL DEFAULT 0,
         parking REAL NOT NULL DEFAULT 0,
-        maintenance REAL NOT NULL DEFAULT 0
+        maintenance REAL NOT NULL DEFAULT 0,
+        property_id INTEGER NOT NULL DEFAULT 0
       )
     ''');
     await db.execute('''
@@ -138,7 +226,14 @@ class DBHelper {
         parking REAL NOT NULL DEFAULT 0,
         maintenance REAL NOT NULL DEFAULT 0,
         extra_total REAL NOT NULL DEFAULT 0,
-        extra_note TEXT NOT NULL DEFAULT ''
+        extra_note TEXT NOT NULL DEFAULT '',
+        property_id INTEGER NOT NULL DEFAULT 0,
+        biz_name TEXT NOT NULL DEFAULT '',
+        biz_tagline TEXT NOT NULL DEFAULT '',
+        biz_address TEXT NOT NULL DEFAULT '',
+        biz_upi TEXT NOT NULL DEFAULT '',
+        biz_logo TEXT NOT NULL DEFAULT '',
+        biz_qr TEXT NOT NULL DEFAULT ''
       )
     ''');
     await db.execute('''
@@ -180,14 +275,125 @@ class DBHelper {
         bill_id INTEGER
       )
     ''');
+    await db.execute('''
+      CREATE TABLE properties (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL DEFAULT '',
+        tagline TEXT NOT NULL DEFAULT '',
+        address TEXT NOT NULL DEFAULT '',
+        upi_id TEXT NOT NULL DEFAULT '',
+        logo_path TEXT NOT NULL DEFAULT '',
+        qr_path TEXT NOT NULL DEFAULT '',
+        prefix TEXT NOT NULL DEFAULT 'HH',
+        created_at TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    // Seed one default property so a fresh install has an active property.
+    final propId = await db.insert('properties', {
+      'name': "Hooda's Homes",
+      'tagline': 'COMFORT. TRUST. HOME.',
+      'address': '',
+      'upi_id': '',
+      'logo_path': '',
+      'qr_path': '',
+      'prefix': 'HH',
+      'created_at': DateTime.now().toIso8601String(),
+    });
+    await db.insert('settings',
+        {'key': 'active_property_id', 'value': '$propId'});
+  }
+
+  // ------------------------------------------------------------ Properties
+
+  Future<List<Property>> getProperties() async {
+    final d = await db;
+    final rows = await d.query('properties', orderBy: 'id');
+    return rows.map(Property.fromMap).toList();
+  }
+
+  Future<Property?> getProperty(int id) async {
+    final d = await db;
+    final rows =
+        await d.query('properties', where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) return null;
+    return Property.fromMap(rows.first);
+  }
+
+  Future<int> insertProperty(Property p) async {
+    final d = await db;
+    return d.insert(
+        'properties',
+        p.toMap()
+          ..remove('id')
+          ..['created_at'] = DateTime.now().toIso8601String());
+  }
+
+  Future<void> updateProperty(Property p) async {
+    final d = await db;
+    await d.update('properties', p.toMap(),
+        where: 'id = ?', whereArgs: [p.id]);
+  }
+
+  /// Deletes a property and everything under it (rooms, bills, payments,
+  /// extra charges, tenant history). Blocked if it's the last property.
+  Future<bool> deleteProperty(int id) async {
+    final d = await db;
+    final props = await d.query('properties');
+    if (props.length <= 1) return false; // must keep at least one
+    await d.transaction((txn) async {
+      final rooms =
+          await txn.query('rooms', where: 'property_id = ?', whereArgs: [id]);
+      for (final r in rooms) {
+        final rid = r['id'] as int;
+        await txn
+            .delete('payments', where: 'room_id = ?', whereArgs: [rid]);
+        await txn
+            .delete('extra_charges', where: 'room_id = ?', whereArgs: [rid]);
+        await txn.delete('tenant_history',
+            where: 'room_id = ?', whereArgs: [rid]);
+      }
+      await txn.delete('bills', where: 'property_id = ?', whereArgs: [id]);
+      await txn.delete('rooms', where: 'property_id = ?', whereArgs: [id]);
+      await txn.delete('properties', where: 'id = ?', whereArgs: [id]);
+    });
+    return true;
+  }
+
+  Future<int> activePropertyId() async {
+    final v = await getSetting('active_property_id');
+    final id = int.tryParse(v ?? '');
+    if (id != null) return id;
+    // Fallback: first property.
+    final props = await getProperties();
+    return props.isNotEmpty ? props.first.id! : 0;
+  }
+
+  Future<void> setActiveProperty(int id) async {
+    await setSetting('active_property_id', '$id');
   }
 
   // ---------------------------------------------------------------- Rooms
 
-  Future<List<Room>> getRooms() async {
+  Future<List<Room>> getRooms({int? propertyId}) async {
     final d = await db;
-    final rows = await d.query('rooms', orderBy: 'room_number');
-    return rows.map(Room.fromMap).toList();
+    final rows = propertyId == null
+        ? await d.query('rooms')
+        : await d.query('rooms',
+            where: 'property_id = ?', whereArgs: [propertyId]);
+    final rooms = rows.map(Room.fromMap).toList();
+    rooms.sort((a, b) => compareRoomNumbers(a.roomNumber, b.roomNumber));
+    return rooms;
+  }
+
+  /// Natural comparison so "2" comes before "10" and "A2" before "A10".
+  /// Falls back to case-insensitive text compare for non-numeric names.
+  static int compareRoomNumbers(String a, String b) {
+    final na = int.tryParse(a.trim());
+    final nb = int.tryParse(b.trim());
+    if (na != null && nb != null) return na.compareTo(nb);
+    if (na != null) return -1; // pure numbers sort before names
+    if (nb != null) return 1;
+    return a.toLowerCase().compareTo(b.toLowerCase());
   }
 
   Future<Room?> getRoom(int id) async {
@@ -216,6 +422,10 @@ class DBHelper {
   Future<int> insertRoom(Room room) async {
     final d = await db;
     final map = room.toMap()..remove('id');
+    // Assign to the active property if not explicitly set.
+    if ((map['property_id'] as int? ?? 0) == 0) {
+      map['property_id'] = await activePropertyId();
+    }
     final id = await d.insert('rooms', map);
     if (room.isOccupied && room.tenantName.trim().isNotEmpty) {
       await d.insert('tenant_history', {
@@ -287,16 +497,19 @@ class DBHelper {
 
   // ---------------------------------------------------------------- Bills
 
-  Future<String> nextBillNumber() async {
+  Future<String> nextBillNumber(int propertyId) async {
     final d = await db;
     final year = DateTime.now().year;
+    final prop = await getProperty(propertyId);
+    final prefix = (prop?.prefix ?? 'HH').toUpperCase();
+    // Per-property series: count only this property's bills for the year.
     final rows = await d.rawQuery(
-      "SELECT COUNT(*) AS c FROM bills WHERE bill_number LIKE ?",
-      ['HH-$year-%'],
+      "SELECT COUNT(*) AS c FROM bills WHERE property_id = ? AND bill_number LIKE ?",
+      [propertyId, '$prefix-$year-%'],
     );
     final count = (rows.first['c'] as int?) ?? 0;
     final serial = (count + 1).toString().padLeft(6, '0');
-    return 'HH-$year-$serial';
+    return '$prefix-$year-$serial';
   }
 
   /// Generates and locks a bill, updates the room's running balance and
@@ -354,7 +567,9 @@ class DBHelper {
         extraTotal +
         room.balance;
 
-    final billNumber = await nextBillNumber();
+    // Property this room belongs to (for numbering + branding snapshot).
+    final property = await getProperty(room.propertyId);
+    final billNumber = await nextBillNumber(room.propertyId);
 
     final bill = Bill(
       billNumber: billNumber,
@@ -385,6 +600,13 @@ class DBHelper {
       maintenance: room.maintenance,
       extraTotal: extraTotal,
       extraNote: extraNote,
+      propertyId: room.propertyId,
+      bizName: property?.name ?? '',
+      bizTagline: property?.tagline ?? '',
+      bizAddress: property?.address ?? '',
+      bizUpi: property?.upiId ?? '',
+      bizLogo: property?.logoPath ?? '',
+      bizQr: property?.qrPath ?? '',
     );
 
     late Bill saved;
@@ -474,25 +696,38 @@ class DBHelper {
     return rows.map(Bill.fromMap).toList();
   }
 
-  Future<List<Bill>> getBillsForMonth(String monthKey) async {
+  Future<List<Bill>> getBillsForMonth(String monthKey,
+      {int? propertyId}) async {
     final d = await db;
-    final rows = await d.query('bills',
-        where: 'month_key = ?', whereArgs: [monthKey], orderBy: 'room_number');
+    final rows = propertyId == null
+        ? await d.query('bills',
+            where: 'month_key = ?',
+            whereArgs: [monthKey],
+            orderBy: 'room_number')
+        : await d.query('bills',
+            where: 'month_key = ? AND property_id = ?',
+            whereArgs: [monthKey, propertyId],
+            orderBy: 'room_number');
     return rows.map(Bill.fromMap).toList();
   }
 
-  /// All bills (all rooms) from the last [months] months, newest first,
-  /// grouped implicitly by month then room.
-  Future<List<Bill>> getBillsLastMonths(int months) async {
+  /// All bills from the last [months] months, newest first. Optionally scoped
+  /// to a single property.
+  Future<List<Bill>> getBillsLastMonths(int months, {int? propertyId}) async {
     final d = await db;
     final now = DateTime.now();
     final cutoff =
         '${DateTime(now.year, now.month - months + 1).year}-'
         '${DateTime(now.year, now.month - months + 1).month.toString().padLeft(2, '0')}';
-    final rows = await d.query('bills',
-        where: 'month_key >= ?',
-        whereArgs: [cutoff],
-        orderBy: 'month_key DESC, room_number ASC');
+    final rows = propertyId == null
+        ? await d.query('bills',
+            where: 'month_key >= ?',
+            whereArgs: [cutoff],
+            orderBy: 'month_key DESC, room_number ASC')
+        : await d.query('bills',
+            where: 'month_key >= ? AND property_id = ?',
+            whereArgs: [cutoff, propertyId],
+            orderBy: 'month_key DESC, room_number ASC');
     return rows.map(Bill.fromMap).toList();
   }
 
@@ -532,42 +767,120 @@ class DBHelper {
     required Bill bill,
     required double newCurrentReading,
   }) async {
+    // Kept for backward compatibility: delegates to the full editor,
+    // changing only the electricity current reading.
+    return updateBillFull(
+      original: bill,
+      basicRent: bill.basicRent,
+      parking: bill.parking,
+      maintenance: bill.maintenance,
+      currentReading: newCurrentReading,
+      ratePerUnit: bill.ratePerUnit,
+      gasCurr: bill.gasCurr,
+      gasRate: bill.gasCharge > 0 && bill.gasUnits > 0
+          ? bill.gasCharge / bill.gasUnits
+          : 0,
+      waterCurr: bill.waterCurr,
+      waterRate: bill.waterCharge > 0 && bill.waterUnits > 0
+          ? bill.waterCharge / bill.waterUnits
+          : 0,
+      extraItems: bill.extraItems
+          .map((e) => (label: e.label, amount: e.amount))
+          .toList(),
+      previousBalance: bill.previousBalance,
+    );
+  }
+
+  /// Full edit of an existing (unpaid) bill. Recomputes every charge and the
+  /// grand total consistently, and adjusts the room's running balance and
+  /// meter readings by the difference. This is the single correct total
+  /// formula, matching bill generation.
+  Future<Bill> updateBillFull({
+    required Bill original,
+    required double basicRent,
+    required double parking,
+    required double maintenance,
+    required double currentReading,
+    required double ratePerUnit,
+    required double gasCurr,
+    required double gasRate,
+    required double waterCurr,
+    required double waterRate,
+    required List<({String label, double amount})> extraItems,
+    required double previousBalance,
+  }) async {
     final d = await db;
-    final newUnits = newCurrentReading - bill.previousReading;
-    final newElectricity = newUnits * bill.ratePerUnit;
-    final newTotal = bill.basicRent + newElectricity + bill.previousBalance;
-    final totalDelta = newTotal - bill.totalDue;
+
+    final units = currentReading - original.previousReading;
+    final electricity = (units < 0 ? 0 : units) * ratePerUnit;
+
+    final gasUnits = gasCurr - original.gasPrev;
+    final gasCharge = (gasUnits < 0 ? 0 : gasUnits) * gasRate;
+
+    final waterUnits = waterCurr - original.waterPrev;
+    final waterCharge = (waterUnits < 0 ? 0 : waterUnits) * waterRate;
+
+    final extraTotal = extraItems.fold<double>(0, (s, e) => s + e.amount);
+    final extraNote = extraItems
+        .map((e) =>
+            '${e.label.replaceAll('|', '/').replaceAll(';;', ',')}|${e.amount}')
+        .join(';;');
+
+    final newTotal = basicRent +
+        electricity +
+        gasCharge +
+        waterCharge +
+        parking +
+        maintenance +
+        extraTotal +
+        previousBalance;
+    final totalDelta = newTotal - original.totalDue;
 
     late Bill updated;
     await d.transaction((txn) async {
       await txn.update(
         'bills',
         {
-          'current_reading': newCurrentReading,
-          'units': newUnits,
-          'electricity_charge': newElectricity,
+          'basic_rent': basicRent,
+          'parking': parking,
+          'maintenance': maintenance,
+          'current_reading': currentReading,
+          'units': units < 0 ? 0 : units,
+          'rate_per_unit': ratePerUnit,
+          'electricity_charge': electricity,
+          'gas_curr': gasCurr,
+          'gas_units': gasUnits < 0 ? 0 : gasUnits,
+          'gas_charge': gasCharge,
+          'water_curr': waterCurr,
+          'water_units': waterUnits < 0 ? 0 : waterUnits,
+          'water_charge': waterCharge,
+          'extra_total': extraTotal,
+          'extra_note': extraNote,
+          'previous_balance': previousBalance,
           'total_due': newTotal,
         },
         where: 'id = ?',
-        whereArgs: [bill.id],
+        whereArgs: [original.id],
       );
-      // Adjust room balance by the change, and update last reading.
-      final roomRows =
-          await txn.query('rooms', where: 'id = ?', whereArgs: [bill.roomId]);
+      // Adjust room balance by the change, and update its readings.
+      final roomRows = await txn
+          .query('rooms', where: 'id = ?', whereArgs: [original.roomId]);
       if (roomRows.isNotEmpty) {
         final room = Room.fromMap(roomRows.first);
         await txn.update(
           'rooms',
           {
             'balance': room.balance + totalDelta,
-            'last_reading': newCurrentReading,
+            'last_reading': currentReading,
+            'gas_reading': gasCurr,
+            'water_reading': waterCurr,
           },
           where: 'id = ?',
           whereArgs: [room.id],
         );
       }
       final rows =
-          await txn.query('bills', where: 'id = ?', whereArgs: [bill.id]);
+          await txn.query('bills', where: 'id = ?', whereArgs: [original.id]);
       updated = Bill.fromMap(rows.first);
     });
     return updated;
@@ -674,25 +987,35 @@ class DBHelper {
 
   // --------------------------------------------------------------- Stats
 
-  Future<Map<String, double>> dashboardStats(String monthKey) async {
+  Future<Map<String, double>> dashboardStats(String monthKey,
+      {int? propertyId}) async {
     final d = await db;
 
-    final rooms = await getRooms();
+    final rooms = await getRooms(propertyId: propertyId);
     final total = rooms.length.toDouble();
     final occupied = rooms.where((r) => r.isOccupied).length.toDouble();
     final pending = rooms.fold<double>(
         0, (sum, r) => sum + (r.balance > 0 ? r.balance : 0));
 
-    final billRows = await d.rawQuery(
-      'SELECT COALESCE(SUM(total_due), 0) AS s FROM bills WHERE month_key = ?',
-      [monthKey],
-    );
+    final billRows = propertyId == null
+        ? await d.rawQuery(
+            'SELECT COALESCE(SUM(total_due), 0) AS s FROM bills WHERE month_key = ?',
+            [monthKey])
+        : await d.rawQuery(
+            'SELECT COALESCE(SUM(total_due), 0) AS s FROM bills WHERE month_key = ? AND property_id = ?',
+            [monthKey, propertyId]);
     final expected = (billRows.first['s'] as num).toDouble();
 
-    final payRows = await d.rawQuery(
-      "SELECT COALESCE(SUM(amount), 0) AS s FROM payments WHERE payment_date LIKE ?",
-      ['$monthKey%'],
-    );
+    // Collected: join payments to rooms to scope by property.
+    final payRows = propertyId == null
+        ? await d.rawQuery(
+            "SELECT COALESCE(SUM(amount), 0) AS s FROM payments WHERE payment_date LIKE ?",
+            ['$monthKey%'])
+        : await d.rawQuery(
+            "SELECT COALESCE(SUM(p.amount), 0) AS s FROM payments p "
+            "JOIN rooms r ON p.room_id = r.id "
+            "WHERE p.payment_date LIKE ? AND r.property_id = ?",
+            ['$monthKey%', propertyId]);
     final collected = (payRows.first['s'] as num).toDouble();
 
     return {

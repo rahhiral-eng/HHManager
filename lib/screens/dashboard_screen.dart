@@ -8,6 +8,7 @@ import '../models/models.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/quick_pay.dart';
+import 'properties_screen.dart';
 import '../widgets/donut_chart.dart';
 import 'reading_entry_screen.dart';
 import 'room_detail_screen.dart';
@@ -34,9 +35,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _load() async {
-    final stats = await DBHelper.instance.dashboardStats(_monthKey);
-    final rooms = await DBHelper.instance.getRooms();
-    final bills = await DBHelper.instance.getBillsForMonth(_monthKey);
+    final stats = await DBHelper.instance.dashboardStats(_monthKey, propertyId: AppSettings.instance.activePropertyId);
+    final rooms = await DBHelper.instance.getRooms(propertyId: AppSettings.instance.activePropertyId);
+    final bills = await DBHelper.instance.getBillsForMonth(_monthKey, propertyId: AppSettings.instance.activePropertyId);
     final byRoom = <int, Bill>{for (final b in bills) b.roomId: b};
     if (!mounted) return;
     setState(() {
@@ -80,15 +81,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 12,
-        title: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: _brandLogo(34),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Text(AppSettings.instance.businessName)),
-          ],
+        title: InkWell(
+          onTap: _showPropertySwitcher,
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: _brandLogo(34),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  AppSettings.instance.businessName,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Icon(Icons.arrow_drop_down, color: AppColors.gold),
+            ],
+          ),
         ),
         actions: [
           Row(
@@ -175,8 +185,71 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Image.asset('assets/logo.png', width: size, height: size);
   }
 
+  Future<void> _showPropertySwitcher() async {
+    final props = await DBHelper.instance.getProperties();
+    final activeId = AppSettings.instance.activePropertyId;
+    if (!mounted) return;
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Switch Property',
+                  style:
+                      TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+            for (final p in props)
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: p.id == activeId
+                      ? AppColors.gold
+                      : AppColors.background,
+                  child: Text(p.prefix,
+                      style: TextStyle(
+                          color: p.id == activeId
+                              ? Colors.black
+                              : AppColors.gold,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12)),
+                ),
+                title: Text(p.name),
+                trailing: p.id == activeId
+                    ? const Icon(Icons.check, color: AppColors.success)
+                    : null,
+                onTap: () async {
+                  Navigator.pop(context);
+                  if (p.id != activeId) {
+                    await AppSettings.instance.switchProperty(p.id!);
+                    _load();
+                  }
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Manage Properties'),
+              onTap: () async {
+                Navigator.pop(context);
+                await Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const PropertiesScreen()));
+                _load();
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _quickPayFlow() async {
-    final rooms = await DBHelper.instance.getRooms();
+    final rooms = await DBHelper.instance.getRooms(propertyId: AppSettings.instance.activePropertyId);
     final occupied = rooms.where((r) => r.isOccupied).toList();
     if (!mounted) return;
     if (occupied.isEmpty) {

@@ -8,6 +8,7 @@ import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import 'settings_screen.dart';
 import 'app_settings_screen.dart';
+import 'properties_screen.dart';
 
 class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
@@ -185,6 +186,21 @@ class _MoreScreenState extends State<MoreScreen> {
             margin: EdgeInsets.zero,
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.apartment_outlined),
+                  title: const Text('Manage Properties'),
+                  subtitle: Text(
+                    'Add Or Switch Between Buildings / Properties.',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12),
+                  ),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const PropertiesScreen()));
+                    setState(() {});
+                  },
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.tune),
                   title: const Text('App Settings'),

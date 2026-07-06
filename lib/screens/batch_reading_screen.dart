@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
 import '../database/db_helper.dart';
+import '../services/settings_service.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 
@@ -41,8 +42,8 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
 
   Future<void> _load() async {
     final monthKey = Fmt.monthKey(DateTime.now());
-    final rooms = await DBHelper.instance.getRooms();
-    final bills = await DBHelper.instance.getBillsForMonth(monthKey);
+    final rooms = await DBHelper.instance.getRooms(propertyId: AppSettings.instance.activePropertyId);
+    final bills = await DBHelper.instance.getBillsForMonth(monthKey, propertyId: AppSettings.instance.activePropertyId);
     final billed = bills.map((b) => b.roomId).toSet();
 
     final pending =

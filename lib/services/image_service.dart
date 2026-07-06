@@ -14,10 +14,9 @@ import 'settings_service.dart';
 /// approved dark mockup (logo + ROOM NO. box, gold total bar). No `printing`
 /// dependency is used.
 class ImageService {
-  static Future<ui.Image> _logo() async {
-    final path = AppSettings.instance.logoPath;
+  static Future<ui.Image> _logoFromPath(String? path) async {
     Uint8List bytes;
-    if (path != null && File(path).existsSync()) {
+    if (path != null && path.isNotEmpty && File(path).existsSync()) {
       bytes = await File(path).readAsBytes();
     } else {
       bytes = (await rootBundle.load('assets/logo.png')).buffer.asUint8List();
@@ -27,9 +26,8 @@ class ImageService {
     return frame.image;
   }
 
-  static Future<ui.Image?> _qr() async {
-    final path = AppSettings.instance.qrPath;
-    if (path == null || !File(path).existsSync()) return null;
+  static Future<ui.Image?> _qrFromPath(String? path) async {
+    if (path == null || path.isEmpty || !File(path).existsSync()) return null;
     final bytes = await File(path).readAsBytes();
     final codec = await ui.instantiateImageCodec(bytes);
     final frame = await codec.getNextFrame();
@@ -39,8 +37,17 @@ class ImageService {
   static const double _w = 1080;
 
   static Future<Uint8List> billImage(Bill b) async {
-    final logo = await _logo();
-    final qr = await _qr();
+    final logoPath =
+        b.bizLogo.isNotEmpty ? b.bizLogo : AppSettings.instance.logoPath;
+    final qrPath =
+        b.bizQr.isNotEmpty ? b.bizQr : AppSettings.instance.qrPath;
+    final bizName =
+        b.bizName.isNotEmpty ? b.bizName : AppSettings.instance.businessName;
+    final bizTagline =
+        b.bizTagline.isNotEmpty ? b.bizTagline : AppSettings.instance.tagline;
+    final bizUpi = b.bizUpi.isNotEmpty ? b.bizUpi : AppSettings.instance.upiId;
+    final logo = await _logoFromPath(logoPath);
+    final qr = await _qrFromPath(qrPath);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
 
@@ -87,7 +94,7 @@ class ImageService {
     const rowH = 62.0;
     final rowsBlockH = rows.length * rowH;
     const totalBarH = 100.0;
-    final hasQr = qr != null || AppSettings.instance.upiId.isNotEmpty;
+    final hasQr = qr != null || bizUpi.isNotEmpty;
     final footerH = hasQr ? 520.0 : 220.0;
     final height = pad + headerH + rowsBlockH + 30 + totalBarH + footerH + pad;
 
@@ -115,10 +122,10 @@ class ImageService {
       Rect.fromLTWH(pad, y, logoSize, logoSize),
       Paint(),
     );
-    _text(canvas, AppSettings.instance.businessName.toUpperCase(),
+    _text(canvas, bizName.toUpperCase(),
         offset: Offset(pad + logoSize + 20, y + 16),
         size: 38, color: gold, weight: FontWeight.w800);
-    _text(canvas, AppSettings.instance.tagline,
+    _text(canvas, bizTagline,
         offset: Offset(pad + logoSize + 22, y + 66),
         size: 18, color: rowLabel, letterSpacing: 2);
 
@@ -215,7 +222,7 @@ class ImageService {
         italic: true);
 
     // ---- payment QR + UPI ----
-    if (qr != null || AppSettings.instance.upiId.isNotEmpty) {
+    if (qr != null || bizUpi.isNotEmpty) {
       y += 44;
       final qrSize = 190.0;
       if (qr != null) {
@@ -235,8 +242,8 @@ class ImageService {
       _text(canvas, 'Scan To Pay',
           offset: Offset(textX, y + 20), size: 26, color: gold,
           weight: FontWeight.w700);
-      if (AppSettings.instance.upiId.isNotEmpty) {
-        _text(canvas, 'UPI: ${AppSettings.instance.upiId}',
+      if (bizUpi.isNotEmpty) {
+        _text(canvas, 'UPI: $bizUpi',
             offset: Offset(textX, y + 60), size: 22, color: rowLabel,
             maxWidth: _w - textX - pad);
       }

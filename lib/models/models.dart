@@ -29,6 +29,7 @@ class Room {
   final double waterReading;
   final double parking;
   final double maintenance;
+  final int propertyId;
 
   const Room({
     this.id,
@@ -48,6 +49,7 @@ class Room {
     this.waterReading = 0,
     this.parking = 0,
     this.maintenance = 0,
+    this.propertyId = 0,
   });
 
   bool get isOccupied => status == RoomStatus.occupied;
@@ -72,6 +74,7 @@ class Room {
     double? waterReading,
     double? parking,
     double? maintenance,
+    int? propertyId,
   }) {
     return Room(
       id: id ?? this.id,
@@ -91,6 +94,7 @@ class Room {
       waterReading: waterReading ?? this.waterReading,
       parking: parking ?? this.parking,
       maintenance: maintenance ?? this.maintenance,
+      propertyId: propertyId ?? this.propertyId,
     );
   }
 
@@ -112,6 +116,7 @@ class Room {
         'water_reading': waterReading,
         'parking': parking,
         'maintenance': maintenance,
+        'property_id': propertyId,
       };
 
   factory Room.fromMap(Map<String, dynamic> m) => Room(
@@ -132,6 +137,7 @@ class Room {
         waterReading: (m['water_reading'] as num?)?.toDouble() ?? 0,
         parking: (m['parking'] as num?)?.toDouble() ?? 0,
         maintenance: (m['maintenance'] as num?)?.toDouble() ?? 0,
+        propertyId: (m['property_id'] as int?) ?? 0,
       );
 }
 
@@ -170,6 +176,14 @@ class Bill {
   final double maintenance;
   final double extraTotal;
   final String extraNote;
+  final int propertyId;
+  // Branding snapshot (per-property, captured at generation).
+  final String bizName;
+  final String bizTagline;
+  final String bizAddress;
+  final String bizUpi;
+  final String bizLogo;
+  final String bizQr;
 
   const Bill({
     this.id,
@@ -204,6 +218,13 @@ class Bill {
     this.maintenance = 0,
     this.extraTotal = 0,
     this.extraNote = '',
+    this.propertyId = 0,
+    this.bizName = '',
+    this.bizTagline = '',
+    this.bizAddress = '',
+    this.bizUpi = '',
+    this.bizLogo = '',
+    this.bizQr = '',
   });
 
   bool get isSent => sentAt.isNotEmpty;
@@ -259,6 +280,13 @@ class Bill {
         'maintenance': maintenance,
         'extra_total': extraTotal,
         'extra_note': extraNote,
+        'property_id': propertyId,
+        'biz_name': bizName,
+        'biz_tagline': bizTagline,
+        'biz_address': bizAddress,
+        'biz_upi': bizUpi,
+        'biz_logo': bizLogo,
+        'biz_qr': bizQr,
       };
 
   factory Bill.fromMap(Map<String, dynamic> m) => Bill(
@@ -294,6 +322,13 @@ class Bill {
         maintenance: (m['maintenance'] as num?)?.toDouble() ?? 0,
         extraTotal: (m['extra_total'] as num?)?.toDouble() ?? 0,
         extraNote: (m['extra_note'] ?? '') as String,
+        propertyId: (m['property_id'] as int?) ?? 0,
+        bizName: (m['biz_name'] ?? '') as String,
+        bizTagline: (m['biz_tagline'] ?? '') as String,
+        bizAddress: (m['biz_address'] ?? '') as String,
+        bizUpi: (m['biz_upi'] ?? '') as String,
+        bizLogo: (m['biz_logo'] ?? '') as String,
+        bizQr: (m['biz_qr'] ?? '') as String,
       );
 }
 
@@ -416,5 +451,79 @@ class ExtraCharge {
         monthKey: (m['month_key'] ?? '') as String,
         billed: ((m['billed'] as int?) ?? 0) == 1,
         billId: m['bill_id'] as int?,
+      );
+}
+
+/// A rental property (building). Rooms and bills belong to a property.
+/// Holds per-property branding; owner and PAN remain global (in settings).
+class Property {
+  final int? id;
+  final String name;
+  final String tagline;
+  final String address;
+  final String upiId;
+  final String logoPath;
+  final String qrPath;
+  final String prefix; // bill-number prefix, e.g. HH / DH
+  final String createdAt;
+
+  const Property({
+    this.id,
+    required this.name,
+    this.tagline = '',
+    this.address = '',
+    this.upiId = '',
+    this.logoPath = '',
+    this.qrPath = '',
+    this.prefix = 'HH',
+    this.createdAt = '',
+  });
+
+  Property copyWith({
+    int? id,
+    String? name,
+    String? tagline,
+    String? address,
+    String? upiId,
+    String? logoPath,
+    String? qrPath,
+    String? prefix,
+    String? createdAt,
+  }) {
+    return Property(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      tagline: tagline ?? this.tagline,
+      address: address ?? this.address,
+      upiId: upiId ?? this.upiId,
+      logoPath: logoPath ?? this.logoPath,
+      qrPath: qrPath ?? this.qrPath,
+      prefix: prefix ?? this.prefix,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'name': name,
+        'tagline': tagline,
+        'address': address,
+        'upi_id': upiId,
+        'logo_path': logoPath,
+        'qr_path': qrPath,
+        'prefix': prefix,
+        'created_at': createdAt,
+      };
+
+  factory Property.fromMap(Map<String, dynamic> m) => Property(
+        id: m['id'] as int?,
+        name: (m['name'] ?? '') as String,
+        tagline: (m['tagline'] ?? '') as String,
+        address: (m['address'] ?? '') as String,
+        upiId: (m['upi_id'] ?? '') as String,
+        logoPath: (m['logo_path'] ?? '') as String,
+        qrPath: (m['qr_path'] ?? '') as String,
+        prefix: (m['prefix'] ?? 'HH') as String,
+        createdAt: (m['created_at'] ?? '') as String,
       );
 }

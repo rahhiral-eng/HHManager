@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
 import '../database/db_helper.dart';
+import '../services/settings_service.dart';
 import '../models/models.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
@@ -31,7 +32,7 @@ class _BillsScreenState extends State<BillsScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final bills = await DBHelper.instance.getBillsForMonth(_monthKey);
+    final bills = await DBHelper.instance.getBillsForMonth(_monthKey, propertyId: AppSettings.instance.activePropertyId);
     if (!mounted) return;
     setState(() {
       _bills = bills;

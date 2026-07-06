@@ -34,11 +34,11 @@ class BackupService {
     final stamp = DateFormat('yyyy-MM-dd_HHmm').format(DateTime.now());
     final dir = await _backupDir();
     final copy =
-        await source.copy('${dir.path}/HoodasHomes_Backup_$stamp.db');
+        await source.copy('${dir.path}/Rentora_Backup_$stamp.db');
 
     await Share.shareXFiles(
       [XFile(copy.path)],
-      text: "Hooda's Homes Manager backup ($stamp)",
+      text: "Rentora backup ($stamp)",
     );
     return true;
   }

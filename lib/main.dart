@@ -20,7 +20,7 @@ class HoodasHomesApp extends StatelessWidget {
         final isLight = AppSettings.instance.themeMode == 'light';
         final scale = AppSettings.instance.fontScale;
         return MaterialApp(
-          title: "Hooda's Homes Manager",
+          title: "Rentora",
           debugShowCheckedModeBanner: false,
           theme: isLight ? AppTheme.light : AppTheme.dark,
           builder: (context, child) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
 import '../database/db_helper.dart';
+import '../services/settings_service.dart';
 import '../models/models.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
@@ -30,7 +31,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final bills = await DBHelper.instance.getBillsForMonth(_monthKey);
+    final bills = await DBHelper.instance.getBillsForMonth(_monthKey, propertyId: AppSettings.instance.activePropertyId);
     final payments = await DBHelper.instance.getPaymentsForMonth(_monthKey);
     if (!mounted) return;
     setState(() {
@@ -46,7 +47,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _downloadCurrentMonth() async {
-    final bills = await DBHelper.instance.getBillsForMonth(_monthKey);
+    final bills = await DBHelper.instance.getBillsForMonth(_monthKey, propertyId: AppSettings.instance.activePropertyId);
     if (bills.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -58,7 +59,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _downloadLastMonths(int months) async {
-    final bills = await DBHelper.instance.getBillsLastMonths(months);
+    final bills = await DBHelper.instance.getBillsLastMonths(months, propertyId: AppSettings.instance.activePropertyId);
     if (bills.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

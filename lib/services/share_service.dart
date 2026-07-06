@@ -21,11 +21,14 @@ class ShareService {
   /// amount paid, or balance after payment.
   static String billText(Bill b) {
     final s = AppSettings.instance;
+    final bizName = b.bizName.isNotEmpty ? b.bizName : s.businessName;
+    final bizAddress = b.bizAddress.isNotEmpty ? b.bizAddress : s.address;
+    final bizUpi = b.bizUpi.isNotEmpty ? b.bizUpi : s.upiId;
     final date = Fmt.date(DateTime.parse(b.billDate));
     final month = Fmt.monthLabel(b.monthKey);
     final buffer = StringBuffer()
-      ..writeln('*${s.businessName.toUpperCase()}*')
-      ..writeln(s.address)
+      ..writeln('*${bizName.toUpperCase()}*')
+      ..writeln(bizAddress)
       ..writeln()
       ..writeln('*RENT BILL - $month*')
       ..writeln('Bill No: ${b.billNumber}')
@@ -78,15 +81,15 @@ class ShareService {
       ..writeln('Previous Balance: ${Fmt.money(b.previousBalance)}')
       ..writeln()
       ..writeln('*TOTAL AMOUNT DUE: ${Fmt.money(b.totalDue)}*');
-    if (s.upiId.isNotEmpty) {
+    if (bizUpi.isNotEmpty) {
       buffer
         ..writeln()
-        ..writeln('Pay via UPI: ${s.upiId}');
+        ..writeln('Pay via UPI: $bizUpi');
     }
     buffer
       ..writeln()
       ..writeln('Thank you,')
-      ..writeln(s.businessName);
+      ..writeln(bizName);
     if (s.owner.isNotEmpty) buffer.writeln('Owner: ${s.owner}');
     if (s.phone.isNotEmpty) buffer.writeln(s.phone);
     if (s.panNumber.isNotEmpty) buffer.writeln('PAN: ${s.panNumber}');

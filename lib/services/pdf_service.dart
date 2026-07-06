@@ -14,8 +14,11 @@ import 'settings_service.dart';
 /// unit, amount paid, or balance after payment.
 class PdfService {
   static Future<pw.MemoryImage> _logo() async {
-    final path = AppSettings.instance.logoPath;
-    if (path != null && File(path).existsSync()) {
+    return _logoFromPath(AppSettings.instance.logoPath);
+  }
+
+  static Future<pw.MemoryImage> _logoFromPath(String? path) async {
+    if (path != null && path.isNotEmpty && File(path).existsSync()) {
       return pw.MemoryImage(await File(path).readAsBytes());
     }
     return pw.MemoryImage(
@@ -23,8 +26,11 @@ class PdfService {
   }
 
   static Future<pw.MemoryImage?> _qr() async {
-    final path = AppSettings.instance.qrPath;
-    if (path != null && File(path).existsSync()) {
+    return _qrFromPath(AppSettings.instance.qrPath);
+  }
+
+  static Future<pw.MemoryImage?> _qrFromPath(String? path) async {
+    if (path != null && path.isNotEmpty && File(path).existsSync()) {
       return pw.MemoryImage(await File(path).readAsBytes());
     }
     return null;
@@ -35,7 +41,8 @@ class PdfService {
   static final PdfColor _grey = PdfColor.fromHex('#777777');
   static final PdfColor _lightGold = PdfColor.fromHex('#F6EBC8');
 
-  static pw.Widget _header(pw.MemoryImage logo, String title) {
+  static pw.Widget _header(pw.MemoryImage logo, String title,
+      {String? name, String? address}) {
     final s = AppSettings.instance;
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.center,
@@ -46,12 +53,12 @@ class PdfService {
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text(s.businessName,
+              pw.Text(name ?? s.businessName,
                   style: pw.TextStyle(
                       fontSize: 16,
                       fontWeight: pw.FontWeight.bold,
                       color: _dark)),
-              pw.Text(s.address,
+              pw.Text(address ?? s.address,
                   style: pw.TextStyle(fontSize: 8, color: _grey)),
               pw.Text(s.phone,
                   style: pw.TextStyle(fontSize: 8, color: _grey)),
@@ -106,8 +113,11 @@ class PdfService {
   static List<pw.Widget> _billWidgets(
       Bill b, pw.MemoryImage logo, pw.MemoryImage? qr) {
     final s = AppSettings.instance;
+    final bizName = b.bizName.isNotEmpty ? b.bizName : s.businessName;
+    final bizAddress = b.bizAddress.isNotEmpty ? b.bizAddress : s.address;
+    final bizUpi = b.bizUpi.isNotEmpty ? b.bizUpi : s.upiId;
     return [
-      _header(logo, 'RENT BILL'),
+      _header(logo, 'RENT BILL', name: bizName, address: bizAddress),
       pw.SizedBox(height: 8),
       pw.Divider(color: _gold, thickness: 1.2),
       pw.SizedBox(height: 4),
@@ -196,7 +206,7 @@ class PdfService {
         ),
       ),
       pw.SizedBox(height: 14),
-      if (qr != null || s.upiId.isNotEmpty)
+      if (qr != null || bizUpi.isNotEmpty)
         pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.center,
           children: [
@@ -210,8 +220,8 @@ class PdfService {
                         fontSize: 10,
                         fontWeight: pw.FontWeight.bold,
                         color: _dark)),
-                if (s.upiId.isNotEmpty)
-                  pw.Text('UPI: ${s.upiId}',
+                if (bizUpi.isNotEmpty)
+                  pw.Text('UPI: $bizUpi',
                       style: pw.TextStyle(fontSize: 9, color: _grey)),
               ],
             ),
@@ -248,8 +258,6 @@ class PdfService {
   }
 
   static Future<Uint8List> combinedBillsPdf(List<Bill> bills) async {
-    final logo = await _logo();
-    final qr = await _qr();
     final doc = pw.Document();
 
     if (bills.isEmpty) {
@@ -262,6 +270,10 @@ class PdfService {
     }
 
     for (final b in bills) {
+      final logo = await _logoFromPath(
+          b.bizLogo.isNotEmpty ? b.bizLogo : AppSettings.instance.logoPath);
+      final qr = await _qrFromPath(
+          b.bizQr.isNotEmpty ? b.bizQr : AppSettings.instance.qrPath);
       doc.addPage(pw.MultiPage(
         pageFormat: PdfPageFormat.a5,
         margin: const pw.EdgeInsets.all(24),
@@ -274,8 +286,10 @@ class PdfService {
 
   /// Rent bill PDF (A5, portrait).
   static Future<Uint8List> billPdf(Bill b) async {
-    final logo = await _logo();
-    final qr = await _qr();
+    final logo = await _logoFromPath(
+        b.bizLogo.isNotEmpty ? b.bizLogo : AppSettings.instance.logoPath);
+    final qr = await _qrFromPath(
+        b.bizQr.isNotEmpty ? b.bizQr : AppSettings.instance.qrPath);
     final doc = pw.Document();
     doc.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a5,

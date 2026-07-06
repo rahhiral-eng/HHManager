@@ -7,6 +7,7 @@ import '../services/share_service.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/format_picker.dart';
+import 'bill_edit_screen.dart';
 
 class BillDetailScreen extends StatefulWidget {
   final int billId;
@@ -39,61 +40,19 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
   bool get _isPaid => (_bill?.status == BillStatus.paid);
   bool get _hasPayments => (_bill?.amountPaid ?? 0) > 0;
 
-  Future<void> _editReading() async {
+  Future<void> _editBill() async {
     final bill = _bill!;
     if (_hasPayments) {
       _snack('Payment already recorded - delete payments first to edit.');
       return;
     }
-    final controller =
-        TextEditingController(text: Fmt.reading(bill.currentReading));
-
-    final newReading = await showDialog<double>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit Current Reading'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Previous reading: ${Fmt.reading(bill.previousReading)}',
-              style: TextStyle(
-                  color: AppColors.textSecondary, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              autofocus: true,
-              decoration:
-                  const InputDecoration(labelText: 'Current meter reading'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () {
-              final v = double.tryParse(controller.text.trim());
-              Navigator.pop(context, v);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => BillEditScreen(bill: bill)),
     );
-
-    if (newReading == null) return;
-    if (newReading < bill.previousReading) {
-      _snack('Reading cannot be lower than the previous reading.');
-      return;
+    if (changed == true) {
+      await _load();
+      _snack('Bill updated.');
     }
-    await DBHelper.instance
-        .editBillReading(bill: bill, newCurrentReading: newReading);
-    await _load();
-    _snack('Bill updated.');
   }
 
   @override
@@ -111,9 +70,9 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
         actions: [
           if (!_hasPayments)
             IconButton(
-              tooltip: 'Edit reading',
+              tooltip: 'Edit bill',
               icon: const Icon(Icons.edit_outlined),
-              onPressed: _editReading,
+              onPressed: _editBill,
             ),
         ],
       ),

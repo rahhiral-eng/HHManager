@@ -52,7 +52,7 @@ class _SplashScreenState extends State<SplashScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Image.asset('assets/logo.png', width: 260),
+              Image.asset('assets/logo.png', width: 300),
               const SizedBox(height: 28),
               SizedBox(
                 width: 120,

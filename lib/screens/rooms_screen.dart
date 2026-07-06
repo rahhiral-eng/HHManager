@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
 import '../database/db_helper.dart';
+import '../services/settings_service.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/quick_pay.dart';
@@ -28,9 +29,9 @@ class _RoomsScreenState extends State<RoomsScreen> {
   }
 
   Future<void> _load() async {
-    final rooms = await DBHelper.instance.getRooms();
+    final rooms = await DBHelper.instance.getRooms(propertyId: AppSettings.instance.activePropertyId);
     final bills =
-        await DBHelper.instance.getBillsForMonth(Fmt.monthKey(DateTime.now()));
+        await DBHelper.instance.getBillsForMonth(Fmt.monthKey(DateTime.now()), propertyId: AppSettings.instance.activePropertyId);
     if (!mounted) return;
     setState(() {
       _rooms = rooms;
