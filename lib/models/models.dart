@@ -30,6 +30,7 @@ class Room {
   final double parking;
   final double maintenance;
   final int propertyId;
+  final String vacantSince; // ISO date the room became vacant, '' if occupied
 
   const Room({
     this.id,
@@ -50,6 +51,7 @@ class Room {
     this.parking = 0,
     this.maintenance = 0,
     this.propertyId = 0,
+    this.vacantSince = '',
   });
 
   bool get isOccupied => status == RoomStatus.occupied;
@@ -75,6 +77,7 @@ class Room {
     double? parking,
     double? maintenance,
     int? propertyId,
+    String? vacantSince,
   }) {
     return Room(
       id: id ?? this.id,
@@ -95,6 +98,7 @@ class Room {
       parking: parking ?? this.parking,
       maintenance: maintenance ?? this.maintenance,
       propertyId: propertyId ?? this.propertyId,
+      vacantSince: vacantSince ?? this.vacantSince,
     );
   }
 
@@ -117,6 +121,7 @@ class Room {
         'parking': parking,
         'maintenance': maintenance,
         'property_id': propertyId,
+        'vacant_since': vacantSince,
       };
 
   factory Room.fromMap(Map<String, dynamic> m) => Room(
@@ -138,6 +143,7 @@ class Room {
         parking: (m['parking'] as num?)?.toDouble() ?? 0,
         maintenance: (m['maintenance'] as num?)?.toDouble() ?? 0,
         propertyId: (m['property_id'] as int?) ?? 0,
+        vacantSince: (m['vacant_since'] ?? '') as String,
       );
 }
 
@@ -569,6 +575,101 @@ class Expense {
         category: (m['category'] ?? 'General') as String,
         monthKey: (m['month_key'] ?? '') as String,
         date: (m['date'] ?? '') as String,
+        notes: (m['notes'] ?? '') as String,
+      );
+}
+
+/// A rental agreement for a room/tenant, with dates, deposit, verification,
+/// document paths, and notes.
+class Agreement {
+  final int? id;
+  final int propertyId;
+  final int roomId;
+  final String tenantName;
+  final String startDate; // ISO
+  final String endDate; // ISO
+  final double deposit;
+  final bool policeVerified;
+  final String documentPaths; // ';;'-separated file paths
+  final String notes;
+
+  const Agreement({
+    this.id,
+    required this.propertyId,
+    required this.roomId,
+    required this.tenantName,
+    this.startDate = '',
+    this.endDate = '',
+    this.deposit = 0,
+    this.policeVerified = false,
+    this.documentPaths = '',
+    this.notes = '',
+  });
+
+  List<String> get documents =>
+      documentPaths.isEmpty ? const [] : documentPaths.split(';;');
+
+  /// Days until the agreement expires (negative if already expired), or null
+  /// if no end date is set.
+  int? get daysToExpiry {
+    if (endDate.isEmpty) return null;
+    final end = DateTime.tryParse(endDate);
+    if (end == null) return null;
+    final today = DateTime.now();
+    return DateTime(end.year, end.month, end.day)
+        .difference(DateTime(today.year, today.month, today.day))
+        .inDays;
+  }
+
+  Agreement copyWith({
+    int? id,
+    int? propertyId,
+    int? roomId,
+    String? tenantName,
+    String? startDate,
+    String? endDate,
+    double? deposit,
+    bool? policeVerified,
+    String? documentPaths,
+    String? notes,
+  }) {
+    return Agreement(
+      id: id ?? this.id,
+      propertyId: propertyId ?? this.propertyId,
+      roomId: roomId ?? this.roomId,
+      tenantName: tenantName ?? this.tenantName,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      deposit: deposit ?? this.deposit,
+      policeVerified: policeVerified ?? this.policeVerified,
+      documentPaths: documentPaths ?? this.documentPaths,
+      notes: notes ?? this.notes,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'property_id': propertyId,
+        'room_id': roomId,
+        'tenant_name': tenantName,
+        'start_date': startDate,
+        'end_date': endDate,
+        'deposit': deposit,
+        'police_verified': policeVerified ? 1 : 0,
+        'document_paths': documentPaths,
+        'notes': notes,
+      };
+
+  factory Agreement.fromMap(Map<String, dynamic> m) => Agreement(
+        id: m['id'] as int?,
+        propertyId: (m['property_id'] as int?) ?? 0,
+        roomId: (m['room_id'] as int?) ?? 0,
+        tenantName: (m['tenant_name'] ?? '') as String,
+        startDate: (m['start_date'] ?? '') as String,
+        endDate: (m['end_date'] ?? '') as String,
+        deposit: (m['deposit'] as num?)?.toDouble() ?? 0,
+        policeVerified: ((m['police_verified'] as int?) ?? 0) == 1,
+        documentPaths: (m['document_paths'] ?? '') as String,
         notes: (m['notes'] ?? '') as String,
       );
 }

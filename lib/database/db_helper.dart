@@ -23,7 +23,7 @@ class DBHelper {
   Future<Database> _init() async {
     final dbPath = join(await getDatabasesPath(), 'rentavya.db');
     return openDatabase(dbPath,
-        version: 5, onCreate: _onCreate, onUpgrade: _onUpgrade);
+        version: 6, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
@@ -87,6 +87,28 @@ class DBHelper {
     if (oldV < 5) {
       await _createExpensesTable(db);
     }
+    if (oldV < 6) {
+      await db.execute(
+          "ALTER TABLE rooms ADD COLUMN vacant_since TEXT NOT NULL DEFAULT ''");
+      await _createAgreementsTable(db);
+    }
+  }
+
+  Future<void> _createAgreementsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS agreements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        property_id INTEGER NOT NULL DEFAULT 0,
+        room_id INTEGER NOT NULL DEFAULT 0,
+        tenant_name TEXT NOT NULL DEFAULT '',
+        start_date TEXT NOT NULL DEFAULT '',
+        end_date TEXT NOT NULL DEFAULT '',
+        deposit REAL NOT NULL DEFAULT 0,
+        police_verified INTEGER NOT NULL DEFAULT 0,
+        document_paths TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT ''
+      )
+    ''');
   }
 
   Future<void> _createExpensesTable(Database db) async {
@@ -208,7 +230,8 @@ class DBHelper {
         water_reading REAL NOT NULL DEFAULT 0,
         parking REAL NOT NULL DEFAULT 0,
         maintenance REAL NOT NULL DEFAULT 0,
-        property_id INTEGER NOT NULL DEFAULT 0
+        property_id INTEGER NOT NULL DEFAULT 0,
+        vacant_since TEXT NOT NULL DEFAULT ''
       )
     ''');
     await db.execute('''
@@ -320,6 +343,7 @@ class DBHelper {
     await db.insert('settings',
         {'key': 'active_property_id', 'value': '$propId'});
     await _createExpensesTable(db);
+    await _createAgreementsTable(db);
   }
 
   // ------------------------------------------------------------ Properties
@@ -445,6 +469,11 @@ class DBHelper {
     if ((map['property_id'] as int? ?? 0) == 0) {
       map['property_id'] = await activePropertyId();
     }
+    // Vacancy tracking: a room created vacant is vacant from now.
+    if (!room.isOccupied && room.vacantSince.isEmpty) {
+      map['vacant_since'] = DateTime.now().toIso8601String();
+    }
+    if (room.isOccupied) map['vacant_since'] = '';
     final id = await d.insert('rooms', map);
     if (room.isOccupied && room.tenantName.trim().isNotEmpty) {
       await d.insert('tenant_history', {
@@ -460,8 +489,15 @@ class DBHelper {
 
   Future<void> updateRoom(Room room) async {
     final d = await db;
-    await d.update('rooms', room.toMap()..remove('id'),
-        where: 'id = ?', whereArgs: [room.id]);
+    final map = room.toMap()..remove('id');
+    // Keep vacant_since consistent with status: stamp when it becomes vacant
+    // (and isn't already stamped), clear when occupied.
+    if (room.isOccupied) {
+      map['vacant_since'] = '';
+    } else if (room.vacantSince.isEmpty) {
+      map['vacant_since'] = DateTime.now().toIso8601String();
+    }
+    await d.update('rooms', map, where: 'id = ?', whereArgs: [room.id]);
   }
 
   Future<void> deleteRoom(int id) async {
@@ -494,6 +530,8 @@ class DBHelper {
       tenantPhone: newPhone.trim(),
       status: occupied ? RoomStatus.occupied : RoomStatus.vacant,
       balance: occupied ? room.balance : 0,
+      // Vacancy tracking: stamp the date it became vacant; clear when filled.
+      vacantSince: occupied ? '' : now,
     ));
 
     if (occupied) {
@@ -1013,6 +1051,97 @@ class DBHelper {
       ['$monthKey%', propertyId],
     );
     return rows.map(Payment.fromMap).toList();
+  }
+
+  // ----------------------------------------------------------- Agreements
+
+  Future<List<Agreement>> getAgreements({int? propertyId}) async {
+    final d = await db;
+    final rows = propertyId == null
+        ? await d.query('agreements', orderBy: 'end_date')
+        : await d.query('agreements',
+            where: 'property_id = ?',
+            whereArgs: [propertyId],
+            orderBy: 'end_date');
+    return rows.map(Agreement.fromMap).toList();
+  }
+
+  Future<Agreement?> getAgreementForRoom(int roomId) async {
+    final d = await db;
+    final rows = await d.query('agreements',
+        where: 'room_id = ?', whereArgs: [roomId], orderBy: 'id DESC', limit: 1);
+    if (rows.isEmpty) return null;
+    return Agreement.fromMap(rows.first);
+  }
+
+  Future<int> insertAgreement(Agreement a) async {
+    final d = await db;
+    return d.insert('agreements', a.toMap()..remove('id'));
+  }
+
+  Future<void> updateAgreement(Agreement a) async {
+    final d = await db;
+    await d.update('agreements', a.toMap(),
+        where: 'id = ?', whereArgs: [a.id]);
+  }
+
+  Future<void> deleteAgreement(int id) async {
+    final d = await db;
+    await d.delete('agreements', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Agreements expiring within [days] days (and not already expired long ago),
+  /// soonest first. Used for renewal reminders.
+  Future<List<Agreement>> getExpiringAgreements(
+      {int withinDays = 30, int? propertyId}) async {
+    final all = await getAgreements(propertyId: propertyId);
+    final soon = all.where((a) {
+      final d = a.daysToExpiry;
+      return d != null && d <= withinDays;
+    }).toList();
+    soon.sort((a, b) => (a.daysToExpiry ?? 0).compareTo(b.daysToExpiry ?? 0));
+    return soon;
+  }
+
+  // --------------------------------------------------- Vacancy tracking (#1)
+
+  /// Per-property vacancy stats: vacant unit count, total units, vacancy %,
+  /// and estimated rent lost while vacant (prorated from each vacant room's
+  /// basic rent over a 30-day month).
+  Future<Map<String, double>> vacancyStats({int? propertyId}) async {
+    final rooms = await getRooms(propertyId: propertyId);
+    final total = rooms.length;
+    var vacant = 0;
+    var lostRent = 0.0;
+    final now = DateTime.now();
+    for (final r in rooms) {
+      if (r.isOccupied) continue;
+      vacant++;
+      if (r.vacantSince.isNotEmpty) {
+        final since = DateTime.tryParse(r.vacantSince);
+        if (since != null) {
+          final days = now.difference(since).inDays;
+          if (days > 0 && r.basicRent > 0) {
+            lostRent += (r.basicRent / 30.0) * days;
+          }
+        }
+      }
+    }
+    return {
+      'total': total.toDouble(),
+      'vacant': vacant.toDouble(),
+      'vacancyPct': total == 0 ? 0 : (vacant / total) * 100,
+      'lostRent': lostRent,
+    };
+  }
+
+  /// Days a specific room has been vacant (0 if occupied or unknown).
+  static int vacantDays(Room room) {
+    if (room.isOccupied || room.vacantSince.isEmpty) return 0;
+    final since = DateTime.tryParse(room.vacantSince);
+    if (since == null) return 0;
+    final d = DateTime.now().difference(since).inDays;
+    return d < 0 ? 0 : d;
   }
 
   // ------------------------------------------------------------- Expenses

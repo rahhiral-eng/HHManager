@@ -162,6 +162,36 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
     }
   }
 
+  /// Proactively declare a meter replacement or reset (independent of whether
+  /// the new reading is lower).
+  Future<void> _askMeterChange() async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Meter Replaced Or Reset?'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'replaced'),
+            child: const ListTile(
+                leading: Icon(Icons.swap_horiz),
+                title: Text('Meter Replaced'),
+                subtitle: Text('Old meter swapped for a new one')),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'reset'),
+            child: const ListTile(
+                leading: Icon(Icons.restart_alt),
+                title: Text('Meter Reset'),
+                subtitle: Text('Same meter, rolled back to a value')),
+          ),
+        ],
+      ),
+    );
+    if (choice == 'replaced' || choice == 'reset') {
+      setState(() => _mode = choice!);
+    }
+  }
+
   Future<void> _generateBill() async {
     // Safety net: never allow a second bill for the same room and month.
     final monthKey = Fmt.monthKey(DateTime.now());
@@ -283,6 +313,15 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
                     'Electricity current reading (prev ${Fmt.reading(room.lastReading)})'),
             onChanged: (_) => setState(() {}),
           ),
+          if (_mode == 'normal')
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _askMeterChange,
+                icon: const Icon(Icons.build_outlined, size: 18),
+                label: const Text('Meter Replaced / Reset?'),
+              ),
+            ),
           if (_mode == 'replaced') ...[
             const SizedBox(height: 12),
             TextField(
@@ -299,6 +338,15 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
               decoration: const InputDecoration(
                   labelText: 'New meter - starting reading'),
               onChanged: (_) => setState(() {}),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Units = (old final - previous) + (current - new start). '
+                'Next month continues from the new meter automatically.',
+                style: TextStyle(
+                    color: AppColors.textSecondary, fontSize: 11),
+              ),
             ),
           ],
           if (_mode == 'reset') ...[

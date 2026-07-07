@@ -167,9 +167,13 @@ class _RoomsScreenState extends State<RoomsScreen> {
                                 Text(
                                   room.isOccupied
                                       ? room.tenantName
-                                      : 'Vacant',
+                                      : (DBHelper.vacantDays(room) > 0
+                                          ? 'Vacant ${DBHelper.vacantDays(room)} days'
+                                          : 'Vacant'),
                                   style: TextStyle(
-                                      color: AppColors.textSecondary,
+                                      color: room.isOccupied
+                                          ? AppColors.textSecondary
+                                          : AppColors.warning,
                                       fontSize: 13),
                                 ),
                               ],

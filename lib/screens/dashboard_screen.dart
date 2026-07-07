@@ -22,6 +22,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   Map<String, double> _stats = const {};
+  Map<String, double> _vacancy = const {};
   List<Room> _rooms = const [];
   Map<int, Bill> _monthBills = const {};
   bool _loading = true;
@@ -38,12 +39,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final stats = await DBHelper.instance.dashboardStats(_monthKey, propertyId: AppSettings.instance.activePropertyId);
     final rooms = await DBHelper.instance.getRooms(propertyId: AppSettings.instance.activePropertyId);
     final bills = await DBHelper.instance.getBillsForMonth(_monthKey, propertyId: AppSettings.instance.activePropertyId);
+    final vacancy = await DBHelper.instance
+        .vacancyStats(propertyId: AppSettings.instance.activePropertyId);
     final byRoom = <int, Bill>{for (final b in bills) b.roomId: b};
     if (!mounted) return;
     setState(() {
       _stats = stats;
       _rooms = rooms;
       _monthBills = byRoom;
+      _vacancy = vacancy;
       _loading = false;
     });
   }
@@ -145,6 +149,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   const SizedBox(height: 10),
                   _pendingExpectedRow(),
+                  const SizedBox(height: 12),
+                  _vacancyCard(),
                   const SizedBox(height: 18),
                   _roomsOverview(),
                   const SizedBox(height: 18),
@@ -304,6 +310,57 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (room == null) return;
     final paid = await showQuickPay(context, room);
     if (paid) _load();
+  }
+
+  Widget _vacancyCard() {
+    final vacant = (_vacancy['vacant'] ?? 0).toInt();
+    final total = (_vacancy['total'] ?? 0).toInt();
+    final pct = _vacancy['vacancyPct'] ?? 0;
+    final lost = _vacancy['lostRent'] ?? 0;
+    if (total == 0) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            vacant == 0 ? Icons.check_circle_outline : Icons.meeting_room,
+            color: vacant == 0 ? AppColors.success : AppColors.warning,
+            size: 34,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  vacant == 0
+                      ? 'Fully occupied'
+                      : '$vacant of $total vacant (${pct.toStringAsFixed(0)}%)',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 15),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  vacant == 0
+                      ? 'No rent being lost to vacancy.'
+                      : 'Estimated rent lost while vacant: ${Fmt.money(lost)}',
+                  style: TextStyle(
+                      color: vacant == 0
+                          ? AppColors.textSecondary
+                          : AppColors.danger,
+                      fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _collectionHero() {

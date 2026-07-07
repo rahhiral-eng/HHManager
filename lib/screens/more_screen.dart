@@ -10,6 +10,7 @@ import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import 'settings_screen.dart';
 import 'app_settings_screen.dart';
+import 'agreements_screen.dart';
 import 'properties_screen.dart';
 
 class MoreScreen extends StatefulWidget {
@@ -188,6 +189,21 @@ class _MoreScreenState extends State<MoreScreen> {
             margin: EdgeInsets.zero,
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: const Text('Agreements'),
+                  subtitle: Text(
+                    'Rental Agreements, Deposits, Verification, Expiry.',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12),
+                  ),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const AgreementsScreen()));
+                    setState(() {});
+                  },
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.apartment_outlined),
                   title: const Text('Manage Properties'),
