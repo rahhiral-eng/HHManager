@@ -39,6 +39,11 @@ jobs:
           if ! grep -q "READ_EXTERNAL_STORAGE" "$M"; then
             sed -i 's#<manifest \(.*\)>#<manifest \1>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>#' "$M"
           fi
+          # INTERNET is required for Google Drive backup and is NOT included in
+          # Flutter release manifests by default (only debug/profile), so add it.
+          if ! grep -q "android.permission.INTERNET" "$M"; then
+            sed -i 's#<manifest \(.*\)>#<manifest \1>\n    <uses-permission android:name="android.permission.INTERNET"/>#' "$M"
+          fi
           echo "===== AndroidManifest.xml =====" && cat "$M"
 
       - name: Set app display name to Rentavya
