@@ -1,0 +1,285 @@
+import 'package:flutter/material.dart';
+
+import '../services/drive_backup_service.dart';
+import '../services/settings_service.dart';
+import '../theme/app_theme.dart';
+
+/// Google Drive backup: sign in with the user's OWN account, back up / restore
+/// to that account's Drive, and choose an automatic backup frequency.
+class DriveBackupScreen extends StatefulWidget {
+  const DriveBackupScreen({super.key});
+
+  @override
+  State<DriveBackupScreen> createState() => _DriveBackupScreenState();
+}
+
+class _DriveBackupScreenState extends State<DriveBackupScreen> {
+  final _drive = DriveBackupService.instance;
+  bool _busy = false;
+  String? _email;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshAccount();
+  }
+
+  Future<void> _refreshAccount() async {
+    await _drive.trySilentSignIn();
+    if (!mounted) return;
+    setState(() => _email = _drive.signedInEmail);
+  }
+
+  void _snack(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  Future<void> _signIn() async {
+    setState(() => _busy = true);
+    final ok = await _drive.signIn();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _email = _drive.signedInEmail;
+    });
+    _snack(ok ? 'Signed in as ${_drive.signedInEmail}' : 'Sign-in cancelled.');
+  }
+
+  Future<void> _signOut() async {
+    await _drive.signOut();
+    if (!mounted) return;
+    setState(() => _email = null);
+    _snack('Signed out.');
+  }
+
+  Future<void> _backupNow() async {
+    setState(() => _busy = true);
+    try {
+      final ok = await _drive.backup();
+      if (ok) {
+        await AppSettings.instance.markBackedUpNow();
+        _snack('Backed up to Google Drive.');
+      } else {
+        _snack('Backup failed. Make sure you are signed in and online.');
+      }
+    } catch (e) {
+      _snack('Backup error: $e');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _restore() async {
+    setState(() => _busy = true);
+    final backups = await _drive.listRemoteBackups();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (backups.isEmpty) {
+      _snack('No backups found on your Google Drive.');
+      return;
+    }
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Restore Which Backup?'),
+        children: [
+          for (final b in backups)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, b.id),
+              child: ListTile(
+                leading: const Icon(Icons.cloud_download_outlined),
+                title: Text(b.label),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restore From Drive?'),
+        content: const Text(
+            'This will replace all current data on this device with the '
+            'selected backup. Continue?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Restore')),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    setState(() => _busy = true);
+    try {
+      final ok = await _drive.restoreFromDrive(chosen);
+      _snack(ok
+          ? 'Restore complete. Please restart the app to see your data.'
+          : 'Restore failed.');
+    } catch (e) {
+      _snack('Restore error: $e');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppSettings.instance;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Google Drive Backup')),
+      body: AbsorbPointer(
+        absorbing: _busy,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // ---- Account card ----
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.account_circle_outlined,
+                            color: AppColors.gold, size: 30),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _email == null
+                                ? 'Not signed in'
+                                : 'Signed in as\n$_email',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Backups are saved to the Google Drive of whichever '
+                      'account is signed in here. Each person should sign in '
+                      'with their own account.',
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 12),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_email == null)
+                      ElevatedButton.icon(
+                        onPressed: _signIn,
+                        icon: const Icon(Icons.login),
+                        label: const Text('Sign In With Google'),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: _signOut,
+                        icon: const Icon(Icons.logout),
+                        label: const Text('Sign Out'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // ---- Backup / Restore actions ----
+            if (_email != null) ...[
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.backup_outlined),
+                      title: const Text('Back Up Now'),
+                      subtitle: Text(
+                        s.lastDriveBackup.isEmpty
+                            ? 'Never backed up yet'
+                            : 'Last: ${_friendly(s.lastDriveBackup)}',
+                        style: TextStyle(
+                            color: AppColors.textSecondary, fontSize: 12),
+                      ),
+                      onTap: _backupNow,
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.restore_outlined),
+                      title: const Text('Restore From Drive'),
+                      subtitle: Text(
+                        'Choose the latest or previous backup.',
+                        style: TextStyle(
+                            color: AppColors.textSecondary, fontSize: 12),
+                      ),
+                      onTap: _restore,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+
+            // ---- Frequency ----
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Automatic Backup',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 15)),
+                    const SizedBox(height: 4),
+                    Text(
+                      'When due, backups run quietly on app open (you must be '
+                      'signed in). Choose how often.',
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 12),
+                    ),
+                    const SizedBox(height: 10),
+                    for (final opt in const [
+                      ('manual', 'Manual only'),
+                      ('daily', 'Daily'),
+                      ('weekly', 'Weekly (recommended)'),
+                      ('monthly', 'Monthly'),
+                    ])
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        value: opt.$1,
+                        groupValue: s.backupFrequency,
+                        activeColor: AppColors.gold,
+                        title: Text(opt.$2),
+                        onChanged: (v) async {
+                          if (v == null) return;
+                          await s.setBackupFrequency(v);
+                          setState(() {});
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.only(top: 20),
+                child: Center(
+                    child:
+                        CircularProgressIndicator(color: AppColors.gold)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _friendly(String iso) {
+    final d = DateTime.tryParse(iso);
+    if (d == null) return iso;
+    final days = DateTime.now().difference(d).inDays;
+    if (days == 0) return 'today';
+    if (days == 1) return 'yesterday';
+    return '$days days ago';
+  }
+}

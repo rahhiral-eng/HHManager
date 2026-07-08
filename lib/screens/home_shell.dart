@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/drive_backup_service.dart';
 import '../services/settings_service.dart';
 import 'bills_screen.dart';
 import 'dashboard_screen.dart';
@@ -17,6 +18,37 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Silent auto-backup: if a backup is due and the user is (or can be)
+    // signed in, back up quietly in the background on app open.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoBackup());
+  }
+
+  Future<void> _maybeAutoBackup() async {
+    final s = AppSettings.instance;
+    if (!s.isBackupDue) return;
+    final drive = DriveBackupService.instance;
+    // Only proceed if a silent (non-interactive) sign-in succeeds - we never
+    // pop a sign-in dialog automatically.
+    final ok = await drive.trySilentSignIn();
+    if (!ok) return;
+    try {
+      final done = await drive.backup();
+      if (done) {
+        await s.markBackedUpNow();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Backed up to Google Drive.')),
+          );
+        }
+      }
+    } catch (_) {
+      // Silent - never interrupt the user for an auto-backup failure.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -21,6 +21,8 @@ class AppSettings extends ChangeNotifier {
   String phone = '';
   String panNumber = '';
   String themeMode = 'light'; // 'light' | 'dark' | 'system'
+  String backupFrequency = 'weekly'; // 'manual' | 'daily' | 'weekly' | 'monthly'
+  String lastDriveBackup = ''; // ISO timestamp of the last successful Drive backup
   double fontScale = 1.0; // 0.85 .. 1.3
 
   // Active-property branding (mirrors the active property row)
@@ -42,6 +44,8 @@ class AppSettings extends ChangeNotifier {
     phone = s['phone'] ?? phone;
     panNumber = s['pan_number'] ?? panNumber;
     themeMode = s['theme_mode'] ?? themeMode;
+    backupFrequency = s['backup_frequency'] ?? backupFrequency;
+    lastDriveBackup = s['last_drive_backup'] ?? lastDriveBackup;
     fontScale = double.tryParse(s['font_scale'] ?? '') ?? 1.0;
 
     activePropertyId = await DBHelper.instance.activePropertyId();
@@ -107,6 +111,37 @@ class AppSettings extends ChangeNotifier {
     themeMode = mode;
     await DBHelper.instance.setSetting('theme_mode', mode);
     notifyListeners();
+  }
+
+  Future<void> setBackupFrequency(String freq) async {
+    backupFrequency = freq;
+    await DBHelper.instance.setSetting('backup_frequency', freq);
+    notifyListeners();
+  }
+
+  Future<void> markBackedUpNow() async {
+    lastDriveBackup = DateTime.now().toIso8601String();
+    await DBHelper.instance.setSetting('last_drive_backup', lastDriveBackup);
+    notifyListeners();
+  }
+
+  /// Whether an automatic backup is due based on the chosen frequency.
+  /// 'manual' is never due automatically.
+  bool get isBackupDue {
+    if (backupFrequency == 'manual') return false;
+    if (lastDriveBackup.isEmpty) return true;
+    final last = DateTime.tryParse(lastDriveBackup);
+    if (last == null) return true;
+    final days = DateTime.now().difference(last).inDays;
+    switch (backupFrequency) {
+      case 'daily':
+        return days >= 1;
+      case 'monthly':
+        return days >= 30;
+      case 'weekly':
+      default:
+        return days >= 7;
+    }
   }
 
   Future<Directory> _brandDir() async {

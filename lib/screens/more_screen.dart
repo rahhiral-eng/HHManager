@@ -7,6 +7,7 @@ import '../database/db_helper.dart';
 import '../models/models.dart';
 import '../services/backup_service.dart';
 import '../services/settings_service.dart';
+import 'drive_backup_screen.dart';
 import '../theme/app_theme.dart';
 import 'settings_screen.dart';
 import 'app_settings_screen.dart';
@@ -261,6 +262,21 @@ class _MoreScreenState extends State<MoreScreen> {
                   onTap: () async {
                     await Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const SettingsScreen()));
+                    setState(() {});
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.cloud_sync_outlined),
+                  title: const Text('Google Drive Backup'),
+                  subtitle: Text(
+                    'Sign In And Back Up To Your Own Google Drive.',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12),
+                  ),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const DriveBackupScreen()));
                     setState(() {});
                   },
                 ),
