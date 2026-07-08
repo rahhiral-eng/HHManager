@@ -71,7 +71,7 @@ class _AgreementsScreenState extends State<AgreementsScreen> {
         .where((a) => (a.daysToExpiry ?? 999) <= 30)
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Tenant\'s Documents')),
+      appBar: AppBar(title: const Text('Tenant Vault')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(),
         backgroundColor: AppColors.gold,
@@ -249,6 +249,8 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
       _rooms = rooms;
       _roomId ??= rooms.isNotEmpty ? rooms.first.id : null;
     });
+    // For a new agreement, pre-fill from the default room.
+    if (widget.agreement == null) _autofillFromRoom(_roomId);
   }
 
   @override
@@ -270,6 +272,29 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
     if (picked != null) {
       setState(() => isStart ? _start = picked : _end = picked);
     }
+  }
+
+  /// Fills tenant name and deposit from the selected room's existing data,
+  /// so the owner doesn't retype what the app already knows.
+  void _autofillFromRoom(int? roomId) {
+    if (roomId == null) return;
+    Room? room;
+    for (final r in _rooms) {
+      if (r.id == roomId) {
+        room = r;
+        break;
+      }
+    }
+    if (room == null) return;
+    // Only auto-fill empty fields, so manual edits aren't overwritten.
+    if (_tenant.text.trim().isEmpty && room.tenantName.trim().isNotEmpty) {
+      _tenant.text = room.tenantName;
+    }
+    if ((double.tryParse(_deposit.text.trim()) ?? 0) == 0 &&
+        room.securityDeposit > 0) {
+      _deposit.text = Fmt.reading(room.securityDeposit);
+    }
+    setState(() {});
   }
 
   Future<void> _save() async {
@@ -350,7 +375,10 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
                 DropdownMenuItem(
                     value: r.id, child: Text('Room ${r.roomNumber}')),
             ],
-            onChanged: (v) => setState(() => _roomId = v),
+            onChanged: (v) {
+              setState(() => _roomId = v);
+              _autofillFromRoom(v);
+            },
           ),
           const SizedBox(height: 12),
           TextField(

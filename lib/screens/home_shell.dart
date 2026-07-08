@@ -85,7 +85,7 @@ class _HomeShellState extends State<HomeShell> {
               BottomNavigationBarItem(
                   icon: Icon(Icons.bar_chart_outlined), label: 'Reports'),
               BottomNavigationBarItem(
-                  icon: Icon(Icons.more_horiz), label: 'More'),
+                  icon: Icon(Icons.settings_outlined), label: 'Settings'),
             ],
           ),
         );

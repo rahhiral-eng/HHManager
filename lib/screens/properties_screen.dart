@@ -193,8 +193,6 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
   late final _name =
       TextEditingController(text: widget.property?.name ?? '');
-  late final _tagline =
-      TextEditingController(text: widget.property?.tagline ?? '');
   late final _address =
       TextEditingController(text: widget.property?.address ?? '');
   late final _upi =
@@ -225,7 +223,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _tagline, _address, _upi, _prefix]) {
+    for (final c in [_name, _address, _upi, _prefix]) {
       c.dispose();
     }
     super.dispose();
@@ -254,7 +252,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     if (isEdit) {
       await DBHelper.instance.updateProperty(widget.property!.copyWith(
         name: name,
-        tagline: _tagline.text.trim(),
+        tagline: widget.property?.tagline ?? "",
         address: _address.text.trim(),
         upiId: _upi.text.trim(),
         prefix: prefix,
@@ -264,7 +262,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     } else {
       await DBHelper.instance.insertProperty(Property(
         name: name,
-        tagline: _tagline.text.trim(),
+        tagline: widget.property?.tagline ?? "",
         address: _address.text.trim(),
         upiId: _upi.text.trim(),
         prefix: prefix,
@@ -289,7 +287,6 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           _field(_name, 'Property Name'),
-          _field(_tagline, 'Tagline (Optional)'),
           _field(_address, 'Address'),
           _field(_upi, 'UPI ID (For This Property)'),
           _field(_prefix, 'Bill Prefix (e.g. HH, DH) - Auto If Blank'),

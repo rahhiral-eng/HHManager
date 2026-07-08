@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../services/drive_backup_service.dart';
 import '../services/settings_service.dart';
 import 'home_shell.dart';
+import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -28,10 +30,14 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _boot() async {
     // Load business settings (branding, theme) before entering the app.
     await AppSettings.instance.load();
-    await Future.delayed(const Duration(milliseconds: 1400));
+    // Try to restore a previous Google session silently. If it works, the
+    // user goes straight in (no login screen). If not, they must sign in.
+    final signedIn = await DriveBackupService.instance.trySilentSignIn();
+    await Future.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const HomeShell()),
+      MaterialPageRoute(
+          builder: (_) => signedIn ? const HomeShell() : const LoginScreen()),
     );
   }
 

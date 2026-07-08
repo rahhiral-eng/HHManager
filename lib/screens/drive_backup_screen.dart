@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../services/backup_service.dart';
 import '../services/drive_backup_service.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
+import 'login_screen.dart';
 
 /// Google Drive backup: sign in with the user's OWN account, back up / restore
 /// to that account's Drive, and choose an automatic backup frequency.
@@ -48,10 +50,44 @@ class _DriveBackupScreenState extends State<DriveBackupScreen> {
   }
 
   Future<void> _signOut() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign Out?'),
+        content: const Text(
+            'Rentavya requires a Google sign-in. Signing out will return you '
+            'to the login screen.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Sign Out')),
+        ],
+      ),
+    );
+    if (sure != true) return;
     await _drive.signOut();
     if (!mounted) return;
-    setState(() => _email = null);
-    _snack('Signed out.');
+    // Return to the mandatory login screen (can't use the app without login).
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+  }
+
+  Future<void> _switchAccount() async {
+    setState(() => _busy = true);
+    final ok = await _drive.switchAccount();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _email = _drive.signedInEmail;
+    });
+    _snack(ok
+        ? 'Now signed in as ${_drive.signedInEmail}'
+        : 'Account switch cancelled.');
   }
 
   Future<void> _backupNow() async {
@@ -126,11 +162,39 @@ class _DriveBackupScreenState extends State<DriveBackupScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _restoreFromFile() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restore From A File?'),
+        content: const Text(
+            'Pick a backup file (e.g. one exported from an older version). '
+            'This replaces all current data on this device.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Choose File')),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    setState(() => _busy = true);
+    final ok = await BackupService.browseAndRestore();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _snack(ok
+        ? 'Restored from file. Please restart the app to see your data.'
+        : 'Restore cancelled or failed.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppSettings.instance;
     return Scaffold(
-      appBar: AppBar(title: const Text('Google Drive Backup')),
+      appBar: AppBar(title: const Text('Google Account & Backup')),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(
@@ -175,10 +239,24 @@ class _DriveBackupScreenState extends State<DriveBackupScreen> {
                         label: const Text('Sign In With Google'),
                       )
                     else
-                      OutlinedButton.icon(
-                        onPressed: _signOut,
-                        icon: const Icon(Icons.logout),
-                        label: const Text('Sign Out'),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _switchAccount,
+                              icon: const Icon(Icons.switch_account),
+                              label: const Text('Switch'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _signOut,
+                              icon: const Icon(Icons.logout),
+                              label: const Text('Sign Out'),
+                            ),
+                          ),
+                        ],
                       ),
                   ],
                 ),
@@ -213,6 +291,17 @@ class _DriveBackupScreenState extends State<DriveBackupScreen> {
                             color: AppColors.textSecondary, fontSize: 12),
                       ),
                       onTap: _restore,
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.file_open_outlined),
+                      title: const Text('Restore From A File'),
+                      subtitle: Text(
+                        'Import a backup file (e.g. migrating from an older version).',
+                        style: TextStyle(
+                            color: AppColors.textSecondary, fontSize: 12),
+                      ),
+                      onTap: _restoreFromFile,
                     ),
                   ],
                 ),

@@ -64,9 +64,14 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
     _maintenance = TextEditingController(
         text: r == null ? '' : r.maintenance.toString());
     _notes = TextEditingController(text: r?.notes ?? '');
+    _emergencyContact =
+        TextEditingController(text: r?.emergencyContact ?? '');
+    _bloodGroup = TextEditingController(text: r?.bloodGroup ?? '');
     _tenantPaysUtilities = r?.tenantPaysUtilities ?? false;
   }
 
+  late final TextEditingController _emergencyContact;
+  late final TextEditingController _bloodGroup;
   bool _tenantPaysUtilities = false;
 
   @override
@@ -87,6 +92,8 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
       _parking,
       _maintenance,
       _notes,
+      _emergencyContact,
+      _bloodGroup,
     ]) {
       c.dispose();
     }
@@ -138,6 +145,8 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
       notes: _notes.text.trim(),
       propertyId: propId,
       tenantPaysUtilities: _tenantPaysUtilities,
+      emergencyContact: _emergencyContact.text.trim(),
+      bloodGroup: _bloodGroup.text.trim(),
       // Preserve any pending meter-replacement carry across edits.
       carryUnitsElec: widget.room?.carryUnitsElec ?? 0,
       carryUnitsGas: widget.room?.carryUnitsGas ?? 0,
@@ -169,6 +178,9 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
             _field(_tenantName, 'Tenant Name (Leave Empty If Vacant)'),
             _field(_tenantPhone, 'Tenant Phone (With Or Without +91)',
                 keyboard: TextInputType.phone),
+            _field(_emergencyContact, 'Emergency Contact (Optional)',
+                keyboard: TextInputType.phone),
+            _field(_bloodGroup, 'Blood Group (Optional)'),
             _field(_deposit, 'Security Deposit',
                 keyboard: TextInputType.number),
             _field(_openingBalance, 'Previous Balance (Opening, If Any)',

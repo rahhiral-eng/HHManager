@@ -23,7 +23,7 @@ class DBHelper {
   Future<Database> _init() async {
     final dbPath = join(await getDatabasesPath(), 'rentavya.db');
     return openDatabase(dbPath,
-        version: 7, onCreate: _onCreate, onUpgrade: _onUpgrade);
+        version: 8, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
@@ -98,6 +98,14 @@ class DBHelper {
         'carry_units_gas REAL NOT NULL DEFAULT 0',
         'carry_units_water REAL NOT NULL DEFAULT 0',
         'tenant_pays_utilities INTEGER NOT NULL DEFAULT 0',
+      ]) {
+        await db.execute('ALTER TABLE rooms ADD COLUMN $c');
+      }
+    }
+    if (oldV < 8) {
+      for (final c in [
+        "emergency_contact TEXT NOT NULL DEFAULT ''",
+        "blood_group TEXT NOT NULL DEFAULT ''",
       ]) {
         await db.execute('ALTER TABLE rooms ADD COLUMN $c');
       }
@@ -245,7 +253,9 @@ class DBHelper {
         carry_units_elec REAL NOT NULL DEFAULT 0,
         carry_units_gas REAL NOT NULL DEFAULT 0,
         carry_units_water REAL NOT NULL DEFAULT 0,
-        tenant_pays_utilities INTEGER NOT NULL DEFAULT 0
+        tenant_pays_utilities INTEGER NOT NULL DEFAULT 0,
+        emergency_contact TEXT NOT NULL DEFAULT '',
+        blood_group TEXT NOT NULL DEFAULT ''
       )
     ''');
     await db.execute('''
@@ -343,19 +353,10 @@ class DBHelper {
         created_at TEXT NOT NULL DEFAULT ''
       )
     ''');
-    // Seed one default property so a fresh install has an active property.
-    final propId = await db.insert('properties', {
-      'name': 'My Property',
-      'tagline': 'COMFORT. TRUST. HOME.',
-      'address': '',
-      'upi_id': '',
-      'logo_path': '',
-      'qr_path': '',
-      'prefix': 'HH',
-      'created_at': DateTime.now().toIso8601String(),
-    });
+    // Fresh install starts with NO properties. The user adds their first
+    // property from the dashboard. active_property_id stays 0 until then.
     await db.insert('settings',
-        {'key': 'active_property_id', 'value': '$propId'});
+        {'key': 'active_property_id', 'value': '0'});
     await _createExpensesTable(db);
     await _createAgreementsTable(db);
   }

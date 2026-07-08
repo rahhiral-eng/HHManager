@@ -30,6 +30,7 @@ class DriveBackupService {
 
   /// Email of the signed-in account, or null if signed out.
   String? get signedInEmail => _account?.email;
+  String? get signedInName => _account?.displayName;
   bool get isSignedIn => _account != null;
 
   /// Attempts a silent sign-in (no UI) using a previously granted session.
@@ -56,6 +57,21 @@ class DriveBackupService {
   Future<void> signOut() async {
     await _googleSignIn.signOut();
     _account = null;
+  }
+
+  /// Signs out and immediately prompts to sign in - possibly with a different
+  /// account (the Google picker is shown). Uses disconnect() so the account
+  /// picker always appears rather than silently reusing the last account.
+  Future<bool> switchAccount() async {
+    try {
+      await _googleSignIn.disconnect();
+    } catch (_) {
+      try {
+        await _googleSignIn.signOut();
+      } catch (_) {}
+    }
+    _account = null;
+    return signIn();
   }
 
   Future<drive.DriveApi?> _driveApi() async {

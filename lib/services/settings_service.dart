@@ -49,14 +49,29 @@ class AppSettings extends ChangeNotifier {
     fontScale = double.tryParse(s['font_scale'] ?? '') ?? 1.0;
 
     activePropertyId = await DBHelper.instance.activePropertyId();
+    // If no active property is set (fresh install) but properties exist
+    // (e.g. after a restore), adopt the first one.
+    if (activePropertyId == 0) {
+      final props = await DBHelper.instance.getProperties();
+      if (props.isNotEmpty) {
+        activePropertyId = props.first.id!;
+        await DBHelper.instance.setActiveProperty(activePropertyId);
+      }
+    }
     await _loadActivePropertyBranding();
 
     _loaded = true;
     notifyListeners();
   }
 
+  /// True when the user has not added any property yet.
+  Future<bool> hasNoProperty() async =>
+      (await DBHelper.instance.getProperties()).isEmpty;
+
   Future<void> _loadActivePropertyBranding() async {
-    final prop = await DBHelper.instance.getProperty(activePropertyId);
+    final prop = activePropertyId == 0
+        ? null
+        : await DBHelper.instance.getProperty(activePropertyId);
     if (prop != null) {
       businessName = prop.name;
       tagline = prop.tagline;
@@ -64,6 +79,14 @@ class AppSettings extends ChangeNotifier {
       upiId = prop.upiId;
       logoPath = prop.logoPath.isEmpty ? null : prop.logoPath;
       qrPath = prop.qrPath.isEmpty ? null : prop.qrPath;
+    } else {
+      // No active property yet.
+      businessName = '';
+      tagline = '';
+      address = '';
+      upiId = '';
+      logoPath = null;
+      qrPath = null;
     }
   }
 

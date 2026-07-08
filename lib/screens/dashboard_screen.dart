@@ -26,6 +26,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Room> _rooms = const [];
   Map<int, Bill> _monthBills = const {};
   bool _loading = true;
+  bool _noProperty = false;
 
   String get _monthKey => Fmt.monthKey(DateTime.now());
 
@@ -35,7 +36,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _load();
   }
 
+  Future<void> _addFirstProperty() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => const PropertyFormScreen()));
+    // Adopt the newly added property as active, then refresh.
+    final props = await DBHelper.instance.getProperties();
+    if (props.isNotEmpty && AppSettings.instance.activePropertyId == 0) {
+      await AppSettings.instance.switchProperty(props.first.id!);
+    }
+    _load();
+  }
+
   Future<void> _load() async {
+    final noProp = await AppSettings.instance.hasNoProperty();
+    if (noProp) {
+      if (!mounted) return;
+      setState(() {
+        _noProperty = true;
+        _loading = false;
+      });
+      return;
+    }
     final stats = await DBHelper.instance.dashboardStats(_monthKey, propertyId: AppSettings.instance.activePropertyId);
     final rooms = await DBHelper.instance.getRooms(propertyId: AppSettings.instance.activePropertyId);
     final bills = await DBHelper.instance.getBillsForMonth(_monthKey, propertyId: AppSettings.instance.activePropertyId);
@@ -44,6 +65,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final byRoom = <int, Bill>{for (final b in bills) b.roomId: b};
     if (!mounted) return;
     setState(() {
+      _noProperty = false;
       _stats = stats;
       _rooms = rooms;
       _monthBills = byRoom;
@@ -105,29 +127,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         actions: [
-          Row(
-            children: [
-              Icon(
-                AppSettings.instance.themeMode == 'dark'
-                    ? Icons.dark_mode
-                    : Icons.light_mode,
-                color: AppColors.gold,
-                size: 20,
-              ),
-              Switch(
-                value: AppSettings.instance.themeMode == 'dark',
-                onChanged: (v) {
-                  AppSettings.instance.setThemeMode(v ? 'dark' : 'light');
-                },
-              ),
-            ],
-          ),
+          Builder(builder: (context) {
+            final mode = AppSettings.instance.themeMode;
+            final effectiveDark = mode == 'dark' ||
+                (mode == 'system' &&
+                    MediaQuery.platformBrightnessOf(context) ==
+                        Brightness.dark);
+            return Row(
+              children: [
+                Icon(
+                  effectiveDark ? Icons.dark_mode : Icons.light_mode,
+                  color: AppColors.gold,
+                  size: 20,
+                ),
+                Switch(
+                  value: effectiveDark,
+                  onChanged: (v) {
+                    AppSettings.instance.setThemeMode(v ? 'dark' : 'light');
+                  },
+                ),
+              ],
+            );
+          }),
         ],
       ),
       body: _loading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.gold))
-          : RefreshIndicator(
+          : _noProperty
+              ? _noPropertyView()
+              : RefreshIndicator(
               color: AppColors.gold,
               onRefresh: _load,
               child: ListView(
@@ -359,6 +388,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _noPropertyView() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.apartment_outlined,
+                size: 72, color: AppColors.gold.withOpacity(0.7)),
+            const SizedBox(height: 16),
+            const Text(
+              'No Property Added',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Add your first property to start managing rooms, bills, and '
+              'tenants.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: _addFirstProperty,
+              icon: const Icon(Icons.add),
+              label: const Text('Add Property'),
+            ),
+          ],
+        ),
       ),
     );
   }

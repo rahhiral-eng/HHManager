@@ -42,13 +42,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Settings Saved.')));
+        .showSnackBar(const SnackBar(content: Text('Owner details saved.')));
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Business Settings')),
+      appBar: AppBar(title: const Text('Owner Details')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

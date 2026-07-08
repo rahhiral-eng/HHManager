@@ -9,8 +9,36 @@ void main() {
   runApp(const RentavyaApp());
 }
 
-class RentavyaApp extends StatelessWidget {
+class RentavyaApp extends StatefulWidget {
   const RentavyaApp({super.key});
+
+  @override
+  State<RentavyaApp> createState() => _RentavyaAppState();
+}
+
+class _RentavyaAppState extends State<RentavyaApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    // When following the system theme, rebuild so every widget re-resolves
+    // its colours for the new brightness (fixes leftover colours in System
+    // mode when the OS light/dark setting changes).
+    if (AppSettings.instance.themeMode == 'system' && mounted) {
+      setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

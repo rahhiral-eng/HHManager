@@ -35,6 +35,8 @@ class Room {
   final double carryUnitsGas;
   final double carryUnitsWater;
   final bool tenantPaysUtilities; // tenant pays elec/gas/water directly
+  final String emergencyContact; // optional
+  final String bloodGroup; // optional
 
   const Room({
     this.id,
@@ -60,6 +62,8 @@ class Room {
     this.carryUnitsGas = 0,
     this.carryUnitsWater = 0,
     this.tenantPaysUtilities = false,
+    this.emergencyContact = '',
+    this.bloodGroup = '',
   });
 
   bool get isOccupied => status == RoomStatus.occupied;
@@ -90,6 +94,8 @@ class Room {
     double? carryUnitsGas,
     double? carryUnitsWater,
     bool? tenantPaysUtilities,
+    String? emergencyContact,
+    String? bloodGroup,
   }) {
     return Room(
       id: id ?? this.id,
@@ -115,6 +121,8 @@ class Room {
       carryUnitsGas: carryUnitsGas ?? this.carryUnitsGas,
       carryUnitsWater: carryUnitsWater ?? this.carryUnitsWater,
       tenantPaysUtilities: tenantPaysUtilities ?? this.tenantPaysUtilities,
+      emergencyContact: emergencyContact ?? this.emergencyContact,
+      bloodGroup: bloodGroup ?? this.bloodGroup,
     );
   }
 
@@ -142,6 +150,8 @@ class Room {
         'carry_units_gas': carryUnitsGas,
         'carry_units_water': carryUnitsWater,
         'tenant_pays_utilities': tenantPaysUtilities ? 1 : 0,
+        'emergency_contact': emergencyContact,
+        'blood_group': bloodGroup,
       };
 
   factory Room.fromMap(Map<String, dynamic> m) => Room(
@@ -168,6 +178,8 @@ class Room {
         carryUnitsGas: (m['carry_units_gas'] as num?)?.toDouble() ?? 0,
         carryUnitsWater: (m['carry_units_water'] as num?)?.toDouble() ?? 0,
         tenantPaysUtilities: ((m['tenant_pays_utilities'] as int?) ?? 0) == 1,
+        emergencyContact: (m['emergency_contact'] ?? '') as String,
+        bloodGroup: (m['blood_group'] ?? '') as String,
       );
 }
 
