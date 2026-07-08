@@ -48,6 +48,70 @@ jobs:
           sed -i -E 's/android:label="[^"]*"/android:label="Rentavya"/' "$M"
           echo "===== label set =====" && grep android:label "$M"
 
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          # 1. Restore the keystore file from the base64 secret.
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/rentavya.jks
+          # 2. Write key.properties (read by the Gradle signing config).
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=rentavya.jks
+          EOF
+          # 3. Inject a release signingConfig into the generated build.gradle.kts.
+          python3 - <<'PY'
+          import re
+          p = 'android/app/build.gradle.kts'
+          s = open(p).read()
+
+          # Imports at the very top (Kotlin requires imports first).
+          if 'import java.util.Properties' not in s:
+              s = 'import java.util.Properties\nimport java.io.FileInputStream\n\n' + s
+
+          # Load key.properties just before the android { } block.
+          loader = (
+              'val keystoreProperties = Properties()\n'
+              'val keystorePropertiesFile = rootProject.file("key.properties")\n'
+              'if (keystorePropertiesFile.exists()) {\n'
+              '    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n'
+              '}\n\n'
+          )
+          s = s.replace('android {', loader + 'android {', 1)
+
+          # Add the signingConfigs block as the first thing inside android { }.
+          signing = (
+              'android {\n'
+              '    signingConfigs {\n'
+              '        create("release") {\n'
+              '            keyAlias = keystoreProperties["keyAlias"] as String?\n'
+              '            keyPassword = keystoreProperties["keyPassword"] as String?\n'
+              '            storeFile = (keystoreProperties["storeFile"] as String?)?.let { file(it) }\n'
+              '            storePassword = keystoreProperties["storePassword"] as String?\n'
+              '        }\n'
+              '    }\n'
+          )
+          s = s.replace('android {', signing, 1)
+
+          # Point the release build type at the release signing config.
+          if 'getByName("debug")' in s:
+              s = s.replace('signingConfigs.getByName("debug")',
+                            'signingConfigs.getByName("release")')
+          else:
+              s = re.sub(r'(buildTypes\s*\{\s*release\s*\{)',
+                         r'\1\n            signingConfig = signingConfigs.getByName("release")',
+                         s, count=1)
+
+          open(p, 'w').write(s)
+          print("Signing config injected.")
+          PY
+          echo "===== build.gradle.kts (no secrets shown) =====" && grep -n "signingConfig\|keystoreProperties" android/app/build.gradle.kts
+
       - name: Get dependencies
         run: flutter pub get
 
