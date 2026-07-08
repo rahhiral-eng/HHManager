@@ -1,4 +1,9 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../core/constants.dart';
 import '../database/db_helper.dart';
@@ -66,11 +71,11 @@ class _AgreementsScreenState extends State<AgreementsScreen> {
         .where((a) => (a.daysToExpiry ?? 999) <= 30)
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Agreements')),
+      appBar: AppBar(title: const Text('Tenant\'s Documents')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(),
         backgroundColor: AppColors.gold,
-        foregroundColor: Colors.black,
+        foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Add Agreement'),
       ),
@@ -199,6 +204,27 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
   DateTime? _start;
   DateTime? _end;
   bool _verified = false;
+  late List<String> _docs =
+      widget.agreement?.documents.toList() ?? <String>[];
+
+  Future<void> _pickDocument() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+      withData: false,
+    );
+    final src = result?.files.single.path;
+    if (src == null) return;
+    // Copy into app storage so it persists independently of the source.
+    final docsDir = await getApplicationDocumentsDirectory();
+    final dir = Directory('${docsDir.path}/tenant_docs');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    final ext = p.extension(src);
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final dest = File('${dir.path}/doc_$stamp$ext');
+    await File(src).copy(dest.path);
+    setState(() => _docs.add(dest.path));
+  }
 
   @override
   void initState() {
@@ -261,6 +287,7 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
       endDate: _end?.toIso8601String() ?? '',
       deposit: double.tryParse(_deposit.text.trim()) ?? 0,
       policeVerified: _verified,
+      documentPaths: _docs.join(';;'),
       notes: _notes.text.trim(),
     );
     if (isEdit) {
@@ -361,14 +388,64 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
           TextField(
             controller: _notes,
             maxLines: 3,
-            decoration: const InputDecoration(
-                labelText: 'Notes / Documents (Aadhaar, etc.)'),
+            decoration: const InputDecoration(labelText: 'Notes'),
           ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Attached Documents',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              TextButton.icon(
+                onPressed: _pickDocument,
+                icon: const Icon(Icons.attach_file, size: 18),
+                label: const Text('Attach'),
+              ),
+            ],
+          ),
+          Text(
+            'Attach agreement, Aadhaar, police verification, etc. (PDF or image).',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
+          ),
+          const SizedBox(height: 8),
+          if (_docs.isEmpty)
+            Text('No documents attached yet.',
+                style:
+                    TextStyle(color: AppColors.textSecondary, fontSize: 12))
+          else
+            ..._docs.asMap().entries.map((e) {
+              final path = e.value;
+              final name = p.basename(path);
+              final isPdf = path.toLowerCase().endsWith('.pdf');
+              return Card(
+                child: ListTile(
+                  dense: true,
+                  leading: isPdf
+                      ? const Icon(Icons.picture_as_pdf_outlined,
+                          color: AppColors.danger)
+                      : (File(path).existsSync()
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: Image.file(File(path),
+                                  width: 40, height: 40, fit: BoxFit.cover),
+                            )
+                          : const Icon(Icons.image_outlined)),
+                  title: Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12)),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() => _docs.removeAt(e.key)),
+                  ),
+                ),
+              );
+            }),
           const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: _save,
             icon: const Icon(Icons.save_outlined),
-            label: Text(isEdit ? 'Save Changes' : 'Add Agreement'),
+            label: Text(isEdit ? 'Save Changes' : 'Save Documents'),
           ),
         ],
       ),

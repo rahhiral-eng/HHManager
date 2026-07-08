@@ -166,6 +166,113 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     }
   }
 
+  Future<void> _meterChange() async {
+    final room = _room!;
+    // Which meter?
+    final meters = <String>['electricity', if (room.hasGas) 'gas', if (room.hasWater) 'water'];
+    String meter = 'electricity';
+    if (meters.length > 1) {
+      final chosen = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Which Meter Was Replaced / Reset?'),
+          children: [
+            for (final m in meters)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, m),
+                child: ListTile(
+                  leading: Icon(m == 'gas'
+                      ? Icons.local_fire_department_outlined
+                      : m == 'water'
+                          ? Icons.water_drop_outlined
+                          : Icons.bolt_outlined),
+                  title: Text(m[0].toUpperCase() + m.substring(1)),
+                ),
+              ),
+          ],
+        ),
+      );
+      if (chosen == null) return;
+      meter = chosen;
+    }
+
+    final currentBaseline = meter == 'gas'
+        ? room.gasReading
+        : meter == 'water'
+            ? room.waterReading
+            : room.lastReading;
+
+    final oldFinalC = TextEditingController();
+    final newStartC = TextEditingController();
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Meter Replaced / Reset'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Current stored reading: ${Fmt.reading(currentBaseline)}',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: oldFinalC,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                  labelText: 'Old meter - final reading'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: newStartC,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                  labelText: 'New meter - starting reading'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Consumption on the old meter since the last bill is carried '
+              'into the next bill automatically.',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save')),
+        ],
+      ),
+    );
+
+    if (ok == true) {
+      final oldFinal = double.tryParse(oldFinalC.text.trim());
+      final newStart = double.tryParse(newStartC.text.trim());
+      if (oldFinal == null || newStart == null) {
+        _snack('Please enter both readings.');
+        return;
+      }
+      await DBHelper.instance.applyMeterChange(
+        room: room,
+        meter: meter,
+        oldFinal: oldFinal,
+        newStart: newStart,
+      );
+      _load();
+      _snack('Meter updated. Next bill will count from the new meter.');
+    }
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   Future<void> _confirmDelete() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -305,7 +412,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                 Text(
                   'Room ${room.roomNumber}',
                   style: const TextStyle(
-                    color: Colors.black,
+                    color: Colors.white,
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                   ),
@@ -314,7 +421,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                 Text(
                   room.isOccupied ? room.tenantName : 'Vacant',
                   style: TextStyle(
-                    color: Colors.black.withOpacity(0.75),
+                    color: Colors.white.withOpacity(0.85),
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -500,7 +607,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
             onPressed: room.isOccupied ? () => _sendThisMonthBill(room) : null,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.gold,
-              foregroundColor: Colors.black,
+              foregroundColor: Colors.white,
             ),
             icon: const Icon(Icons.send),
             label: const Text('Send Bill On WhatsApp'),
@@ -536,13 +643,22 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
           ),
         ),
         const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _meterChange,
+            icon: const Icon(Icons.build_outlined),
+            label: const Text('Meter Replaced / Reset'),
+          ),
+        ),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: _changeTenant,
                 icon: const Icon(Icons.swap_horiz),
-                label: Text(room.isOccupied ? 'Change tenant' : 'Add tenant'),
+                label: Text(room.isOccupied ? 'Change Tenant' : 'Add Tenant'),
               ),
             ),
             if (room.isOccupied) ...[

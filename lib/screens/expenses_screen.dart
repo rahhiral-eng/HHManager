@@ -149,7 +149,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addOrEdit(),
         backgroundColor: AppColors.gold,
-        foregroundColor: Colors.black,
+        foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Add Expense'),
       ),
@@ -186,11 +186,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               children: [
                 const Text('Total Expenses This Month',
                     style: TextStyle(
-                        color: Colors.black87, fontWeight: FontWeight.w600)),
+                        color: Colors.white70, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 Text(Fmt.money(total),
                     style: const TextStyle(
-                        color: Colors.black,
+                        color: Colors.white,
                         fontSize: 26,
                         fontWeight: FontWeight.w800)),
               ],

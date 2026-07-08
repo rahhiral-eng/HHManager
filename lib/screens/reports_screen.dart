@@ -81,7 +81,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ListTile(
               leading: const CircleAvatar(
                 backgroundColor: AppColors.gold,
-                child: Icon(Icons.apartment, color: Colors.black, size: 18),
+                child: Icon(Icons.apartment, color: Colors.white, size: 18),
               ),
               title: const Text('All Properties'),
               trailing: _allProperties
@@ -102,7 +102,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   child: Text(p.prefix,
                       style: TextStyle(
                           color: (!_allProperties && p.id == activeId)
-                              ? Colors.black
+                              ? Colors.white
                               : AppColors.gold,
                           fontWeight: FontWeight.w800,
                           fontSize: 12)),

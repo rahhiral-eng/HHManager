@@ -171,12 +171,12 @@ class _BillEditScreenState extends State<BillEditScreen> {
               children: [
                 const Text('New Total',
                     style: TextStyle(
-                        color: Colors.black,
+                        color: Colors.white,
                         fontWeight: FontWeight.w800,
                         fontSize: 16)),
                 Text(Fmt.money(_liveTotal),
                     style: const TextStyle(
-                        color: Colors.black,
+                        color: Colors.white,
                         fontWeight: FontWeight.w800,
                         fontSize: 18)),
               ],

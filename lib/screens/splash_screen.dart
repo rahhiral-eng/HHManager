@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/settings_service.dart';
-import '../theme/app_theme.dart';
 import 'home_shell.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -45,7 +44,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Colors.white,
       body: Center(
         child: FadeTransition(
           opacity: CurvedAnimation(parent: _controller, curve: Curves.easeIn),
@@ -57,8 +56,8 @@ class _SplashScreenState extends State<SplashScreen>
               SizedBox(
                 width: 120,
                 child: LinearProgressIndicator(
-                  color: AppColors.gold,
-                  backgroundColor: AppColors.card,
+                  color: Color(0xFF1565C0),
+                  backgroundColor: Color(0x221565C0),
                   minHeight: 2,
                 ),
               ),

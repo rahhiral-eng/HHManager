@@ -20,7 +20,7 @@ class AppSettings extends ChangeNotifier {
   String owner = '';
   String phone = '';
   String panNumber = '';
-  String themeMode = 'dark'; // 'dark' | 'light'
+  String themeMode = 'light'; // 'light' | 'dark' | 'system'
   double fontScale = 1.0; // 0.85 .. 1.3
 
   // Active-property branding (mirrors the active property row)

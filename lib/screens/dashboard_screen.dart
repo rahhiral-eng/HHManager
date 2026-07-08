@@ -220,7 +220,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Text(p.prefix,
                       style: TextStyle(
                           color: p.id == activeId
-                              ? Colors.black
+                              ? Colors.white
                               : AppColors.gold,
                           fontWeight: FontWeight.w800,
                           fontSize: 12)),
@@ -412,7 +412,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               color: AppColors.gold,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.trending_up, color: Colors.black),
+            child: const Icon(Icons.trending_up, color: Colors.white),
           ),
         ],
       ),

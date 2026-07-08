@@ -31,6 +31,10 @@ class Room {
   final double maintenance;
   final int propertyId;
   final String vacantSince; // ISO date the room became vacant, '' if occupied
+  final double carryUnitsElec; // units carried from a replaced/reset meter
+  final double carryUnitsGas;
+  final double carryUnitsWater;
+  final bool tenantPaysUtilities; // tenant pays elec/gas/water directly
 
   const Room({
     this.id,
@@ -52,6 +56,10 @@ class Room {
     this.maintenance = 0,
     this.propertyId = 0,
     this.vacantSince = '',
+    this.carryUnitsElec = 0,
+    this.carryUnitsGas = 0,
+    this.carryUnitsWater = 0,
+    this.tenantPaysUtilities = false,
   });
 
   bool get isOccupied => status == RoomStatus.occupied;
@@ -78,6 +86,10 @@ class Room {
     double? maintenance,
     int? propertyId,
     String? vacantSince,
+    double? carryUnitsElec,
+    double? carryUnitsGas,
+    double? carryUnitsWater,
+    bool? tenantPaysUtilities,
   }) {
     return Room(
       id: id ?? this.id,
@@ -99,6 +111,10 @@ class Room {
       maintenance: maintenance ?? this.maintenance,
       propertyId: propertyId ?? this.propertyId,
       vacantSince: vacantSince ?? this.vacantSince,
+      carryUnitsElec: carryUnitsElec ?? this.carryUnitsElec,
+      carryUnitsGas: carryUnitsGas ?? this.carryUnitsGas,
+      carryUnitsWater: carryUnitsWater ?? this.carryUnitsWater,
+      tenantPaysUtilities: tenantPaysUtilities ?? this.tenantPaysUtilities,
     );
   }
 
@@ -122,6 +138,10 @@ class Room {
         'maintenance': maintenance,
         'property_id': propertyId,
         'vacant_since': vacantSince,
+        'carry_units_elec': carryUnitsElec,
+        'carry_units_gas': carryUnitsGas,
+        'carry_units_water': carryUnitsWater,
+        'tenant_pays_utilities': tenantPaysUtilities ? 1 : 0,
       };
 
   factory Room.fromMap(Map<String, dynamic> m) => Room(
@@ -144,6 +164,10 @@ class Room {
         maintenance: (m['maintenance'] as num?)?.toDouble() ?? 0,
         propertyId: (m['property_id'] as int?) ?? 0,
         vacantSince: (m['vacant_since'] ?? '') as String,
+        carryUnitsElec: (m['carry_units_elec'] as num?)?.toDouble() ?? 0,
+        carryUnitsGas: (m['carry_units_gas'] as num?)?.toDouble() ?? 0,
+        carryUnitsWater: (m['carry_units_water'] as num?)?.toDouble() ?? 0,
+        tenantPaysUtilities: ((m['tenant_pays_utilities'] as int?) ?? 0) == 1,
       );
 }
 

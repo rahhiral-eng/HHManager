@@ -36,19 +36,29 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                   SegmentedButton<String>(
                     segments: const [
                       ButtonSegment(
+                          value: 'light',
+                          label: Text('Light'),
+                          icon: Icon(Icons.light_mode)),
+                      ButtonSegment(
                           value: 'dark',
                           label: Text('Dark'),
                           icon: Icon(Icons.dark_mode)),
                       ButtonSegment(
-                          value: 'light',
-                          label: Text('Light'),
-                          icon: Icon(Icons.light_mode)),
+                          value: 'system',
+                          label: Text('System'),
+                          icon: Icon(Icons.brightness_auto)),
                     ],
                     selected: {s.themeMode},
                     onSelectionChanged: (sel) {
                       s.setThemeMode(sel.first);
                       setState(() {});
                     },
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'System follows your phone\'s light/dark setting.',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12),
                   ),
                 ],
               ),

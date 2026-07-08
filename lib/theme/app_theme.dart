@@ -2,32 +2,44 @@ import 'package:flutter/material.dart';
 
 import '../services/settings_service.dart';
 
-class Gold {
-  static const Color gold = Color(0xFFD4AF37);
-  static const Color goldLight = Color(0xFFE8C96A);
+/// Brand accent (blue, matching the Rentavya logo). The property name `gold`
+/// is kept as an alias so existing references stay valid - its value is now
+/// blue.
+class Brand {
+  static const Color primary = Color(0xFF1E88E5); // works on light + dark
+  static const Color primaryLight = Color(0xFF64B5F6);
 }
 
 /// Dynamic palette: getters resolve to the active theme's colours.
-/// gold/goldLight/success/warning/danger stay const (same in both themes).
+/// The accent + status colours stay const (same in both themes).
 class AppColors {
-  static bool get _light => AppSettings.instance.themeMode == 'light';
+  /// Resolves whether the UI should render light. Supports 'light', 'dark',
+  /// and 'system' (which follows the OS brightness).
+  static bool get _light {
+    final m = AppSettings.instance.themeMode;
+    if (m == 'dark') return false;
+    if (m == 'light') return true;
+    // system
+    return WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+        Brightness.light;
+  }
 
-  static const Color gold = Gold.gold;
-  static const Color goldLight = Gold.goldLight;
-  static const Color success = Color(0xFF4CAF50);
-  static const Color warning = Color(0xFFCF9126);
+  static const Color gold = Brand.primary; // accent (blue)
+  static const Color goldLight = Brand.primaryLight;
+  static const Color success = Color(0xFF2E9E5B);
+  static const Color warning = Color(0xFFE0871B);
   static const Color danger = Color(0xFFD9534F);
 
   static Color get background =>
-      _light ? const Color(0xFFF7F4EC) : const Color(0xFF0B0B0B);
+      _light ? const Color(0xFFF4F8FD) : const Color(0xFF0D1B2A);
   static Color get card =>
-      _light ? const Color(0xFFFFFFFF) : const Color(0xFF1B1B1B);
+      _light ? const Color(0xFFFFFFFF) : const Color(0xFF152A3E);
   static Color get cardBorder =>
-      _light ? const Color(0xFFE3DAC0) : const Color(0xFF2E2A1F);
+      _light ? const Color(0xFFD6E4F0) : const Color(0xFF24405C);
   static Color get textPrimary =>
-      _light ? const Color(0xFF1A1A1A) : const Color(0xFFFFFFFF);
+      _light ? const Color(0xFF0D1B2A) : const Color(0xFFFFFFFF);
   static Color get textSecondary =>
-      _light ? const Color(0xFF6B6B6B) : const Color(0xFFB8B8B8);
+      _light ? const Color(0xFF5A6B7B) : const Color(0xFFAFC2D4);
 }
 
 class AppTheme {
@@ -37,23 +49,23 @@ class AppTheme {
   static ThemeData _build(Brightness brightness) {
     final bool isLight = brightness == Brightness.light;
     final Color bg =
-        isLight ? const Color(0xFFF7F4EC) : const Color(0xFF0B0B0B);
+        isLight ? const Color(0xFFF4F8FD) : const Color(0xFF0D1B2A);
     final Color card =
-        isLight ? const Color(0xFFFFFFFF) : const Color(0xFF1B1B1B);
+        isLight ? const Color(0xFFFFFFFF) : const Color(0xFF152A3E);
     final Color border =
-        isLight ? const Color(0xFFE3DAC0) : const Color(0xFF2E2A1F);
+        isLight ? const Color(0xFFD6E4F0) : const Color(0xFF24405C);
     final Color textPrimary =
-        isLight ? const Color(0xFF1A1A1A) : Colors.white;
+        isLight ? const Color(0xFF0D1B2A) : Colors.white;
     final Color textSecondary =
-        isLight ? const Color(0xFF6B6B6B) : const Color(0xFFB8B8B8);
+        isLight ? const Color(0xFF5A6B7B) : const Color(0xFFAFC2D4);
 
     final scheme = ColorScheme.fromSeed(
-      seedColor: Gold.gold,
+      seedColor: Brand.primary,
       brightness: brightness,
     ).copyWith(
-      primary: Gold.gold,
-      onPrimary: Colors.black,
-      secondary: Gold.goldLight,
+      primary: Brand.primary,
+      onPrimary: Colors.white,
+      secondary: Brand.primaryLight,
       surface: card,
       onSurface: textPrimary,
     );
@@ -64,11 +76,11 @@ class AppTheme {
       scaffoldBackgroundColor: bg,
       appBarTheme: AppBarTheme(
         backgroundColor: bg,
-        foregroundColor: Gold.gold,
+        foregroundColor: Brand.primary,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: const TextStyle(
-          color: Gold.gold,
+          color: Brand.primary,
           fontSize: 20,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.3,
@@ -85,8 +97,8 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: Gold.gold,
-          foregroundColor: Colors.black,
+          backgroundColor: Brand.primary,
+          foregroundColor: Colors.white,
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape:
@@ -95,19 +107,19 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: Gold.gold,
-          side: const BorderSide(color: Gold.gold),
+          foregroundColor: Brand.primary,
+          side: const BorderSide(color: Brand.primary),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: Gold.gold),
+        style: TextButton.styleFrom(foregroundColor: Brand.primary),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: Gold.gold,
-        foregroundColor: Colors.black,
+        backgroundColor: Brand.primary,
+        foregroundColor: Colors.white,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -123,12 +135,12 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Gold.gold, width: 1.4),
+          borderSide: const BorderSide(color: Brand.primary, width: 1.4),
         ),
       ),
       dividerColor: border,
       listTileTheme: ListTileThemeData(
-        iconColor: Gold.gold,
+        iconColor: Brand.primary,
         textColor: textPrimary,
       ),
       snackBarTheme: SnackBarThemeData(
@@ -145,7 +157,7 @@ class AppTheme {
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: card,
-        selectedItemColor: Gold.gold,
+        selectedItemColor: Brand.primary,
         unselectedItemColor: textSecondary,
       ),
     );

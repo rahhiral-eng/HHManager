@@ -64,7 +64,10 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
     _maintenance = TextEditingController(
         text: r == null ? '' : r.maintenance.toString());
     _notes = TextEditingController(text: r?.notes ?? '');
+    _tenantPaysUtilities = r?.tenantPaysUtilities ?? false;
   }
+
+  bool _tenantPaysUtilities = false;
 
   @override
   void dispose() {
@@ -134,6 +137,12 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
       status: tenant.isEmpty ? RoomStatus.vacant : RoomStatus.occupied,
       notes: _notes.text.trim(),
       propertyId: propId,
+      tenantPaysUtilities: _tenantPaysUtilities,
+      // Preserve any pending meter-replacement carry across edits.
+      carryUnitsElec: widget.room?.carryUnitsElec ?? 0,
+      carryUnitsGas: widget.room?.carryUnitsGas ?? 0,
+      carryUnitsWater: widget.room?.carryUnitsWater ?? 0,
+      vacantSince: widget.room?.vacantSince ?? '',
     );
 
     if (isEdit) {
@@ -171,21 +180,37 @@ class _RoomFormScreenState extends State<RoomFormScreen> {
                 keyboard: TextInputType.number),
             _field(_maintenance, 'Maintenance (Per Month)',
                 keyboard: TextInputType.number),
-            _sectionHeader('Electricity'),
-            _field(_rate, 'Electricity Rate (Per Unit)',
-                required: true, keyboard: TextInputType.number),
-            _field(_openingReading, 'Electricity Meter Reading (Opening)',
-                keyboard: TextInputType.number),
-            _sectionHeader('Water (Leave Rate 0 If Not Used)'),
-            _field(_waterRate, 'Water Rate (Per Unit)',
-                keyboard: TextInputType.number),
-            _field(_waterReading, 'Water Meter Reading (Opening)',
-                keyboard: TextInputType.number),
-            _sectionHeader('Gas (Leave Rate 0 If Not Used)'),
-            _field(_gasRate, 'Gas Rate (Per Unit)',
-                keyboard: TextInputType.number),
-            _field(_gasReading, 'Gas Meter Reading (Opening)',
-                keyboard: TextInputType.number),
+            _sectionHeader('Utilities'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Tenant Pays Utilities Directly'),
+              subtitle: Text(
+                'When on, the owner does not charge electricity, gas, or water '
+                'on the bill (tenant pays those directly).',
+                style: TextStyle(
+                    color: AppColors.textSecondary, fontSize: 12),
+              ),
+              value: _tenantPaysUtilities,
+              activeColor: AppColors.gold,
+              onChanged: (v) => setState(() => _tenantPaysUtilities = v),
+            ),
+            if (!_tenantPaysUtilities) ...[
+              _sectionHeader('Electricity'),
+              _field(_rate, 'Electricity Rate (Per Unit)',
+                  required: true, keyboard: TextInputType.number),
+              _field(_openingReading, 'Electricity Meter Reading (Opening)',
+                  keyboard: TextInputType.number),
+              _sectionHeader('Water (Leave Rate 0 If Not Used)'),
+              _field(_waterRate, 'Water Rate (Per Unit)',
+                  keyboard: TextInputType.number),
+              _field(_waterReading, 'Water Meter Reading (Opening)',
+                  keyboard: TextInputType.number),
+              _sectionHeader('Gas (Leave Rate 0 If Not Used)'),
+              _field(_gasRate, 'Gas Rate (Per Unit)',
+                  keyboard: TextInputType.number),
+              _field(_gasReading, 'Gas Meter Reading (Opening)',
+                  keyboard: TextInputType.number),
+            ],
             _sectionHeader('Other'),
             _field(_notes, 'Notes'),
             const SizedBox(height: 12),

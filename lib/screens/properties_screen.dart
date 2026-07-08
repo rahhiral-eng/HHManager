@@ -111,7 +111,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(),
         backgroundColor: AppColors.gold,
-        foregroundColor: Colors.black,
+        foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Add Property'),
       ),
@@ -132,7 +132,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                           p.prefix,
                           style: TextStyle(
                             color: p.id == _activeId
-                                ? Colors.black
+                                ? Colors.white
                                 : AppColors.gold,
                             fontWeight: FontWeight.w800,
                             fontSize: 12,

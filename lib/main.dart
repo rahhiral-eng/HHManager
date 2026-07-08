@@ -17,12 +17,19 @@ class RentavyaApp extends StatelessWidget {
     return AnimatedBuilder(
       animation: AppSettings.instance,
       builder: (context, _) {
-        final isLight = AppSettings.instance.themeMode == 'light';
+        final mode = AppSettings.instance.themeMode;
         final scale = AppSettings.instance.fontScale;
+        final themeMode = mode == 'light'
+            ? ThemeMode.light
+            : mode == 'dark'
+                ? ThemeMode.dark
+                : ThemeMode.system;
         return MaterialApp(
           title: "Rentavya",
           debugShowCheckedModeBanner: false,
-          theme: isLight ? AppTheme.light : AppTheme.dark,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: themeMode,
           builder: (context, child) {
             final mq = MediaQuery.of(context);
             return MediaQuery(

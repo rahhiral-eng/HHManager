@@ -23,7 +23,7 @@ class DBHelper {
   Future<Database> _init() async {
     final dbPath = join(await getDatabasesPath(), 'rentavya.db');
     return openDatabase(dbPath,
-        version: 6, onCreate: _onCreate, onUpgrade: _onUpgrade);
+        version: 7, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
@@ -91,6 +91,16 @@ class DBHelper {
       await db.execute(
           "ALTER TABLE rooms ADD COLUMN vacant_since TEXT NOT NULL DEFAULT ''");
       await _createAgreementsTable(db);
+    }
+    if (oldV < 7) {
+      for (final c in [
+        'carry_units_elec REAL NOT NULL DEFAULT 0',
+        'carry_units_gas REAL NOT NULL DEFAULT 0',
+        'carry_units_water REAL NOT NULL DEFAULT 0',
+        'tenant_pays_utilities INTEGER NOT NULL DEFAULT 0',
+      ]) {
+        await db.execute('ALTER TABLE rooms ADD COLUMN $c');
+      }
     }
   }
 
@@ -231,7 +241,11 @@ class DBHelper {
         parking REAL NOT NULL DEFAULT 0,
         maintenance REAL NOT NULL DEFAULT 0,
         property_id INTEGER NOT NULL DEFAULT 0,
-        vacant_since TEXT NOT NULL DEFAULT ''
+        vacant_since TEXT NOT NULL DEFAULT '',
+        carry_units_elec REAL NOT NULL DEFAULT 0,
+        carry_units_gas REAL NOT NULL DEFAULT 0,
+        carry_units_water REAL NOT NULL DEFAULT 0,
+        tenant_pays_utilities INTEGER NOT NULL DEFAULT 0
       )
     ''');
     await db.execute('''
@@ -510,6 +524,45 @@ class DBHelper {
 
   /// Move the current tenant (if any) to history, then set the new tenant.
   /// Pass an empty [newName] to mark the room vacant.
+  /// Records a meter replacement/reset on a room (done from the room, outside
+  /// billing). [meter] is 'electricity' | 'gas' | 'water'. [oldFinal] is the
+  /// old meter's final reading; [newStart] is the new meter's starting value.
+  /// The consumption still owed on the old meter (oldFinal - current baseline)
+  /// is carried forward so the next bill includes it, and the room's baseline
+  /// reading is moved to [newStart]. Returns the updated room.
+  Future<Room> applyMeterChange({
+    required Room room,
+    required String meter,
+    required double oldFinal,
+    required double newStart,
+  }) async {
+    Room updated;
+    switch (meter) {
+      case 'gas':
+        final carry = (oldFinal - room.gasReading);
+        updated = room.copyWith(
+          gasReading: newStart,
+          carryUnitsGas: room.carryUnitsGas + (carry < 0 ? 0 : carry),
+        );
+        break;
+      case 'water':
+        final carry = (oldFinal - room.waterReading);
+        updated = room.copyWith(
+          waterReading: newStart,
+          carryUnitsWater: room.carryUnitsWater + (carry < 0 ? 0 : carry),
+        );
+        break;
+      default:
+        final carry = (oldFinal - room.lastReading);
+        updated = room.copyWith(
+          lastReading: newStart,
+          carryUnitsElec: room.carryUnitsElec + (carry < 0 ? 0 : carry),
+        );
+    }
+    await updateRoom(updated);
+    return updated;
+  }
+
   Future<void> changeTenant(Room room, String newName, String newPhone) async {
     final d = await db;
     final now = DateTime.now().toIso8601String();
@@ -583,22 +636,27 @@ class DBHelper {
     final now = DateTime.now();
     final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
 
-    final electricity = units * room.ratePerUnit;
+    // Effective electricity units include any carry from a meter replacement
+    // recorded on the room outside of billing. If the tenant pays utilities
+    // directly, the owner does not charge for electricity/gas/water at all.
+    final elecUnits = room.tenantPaysUtilities ? 0.0 : units + room.carryUnitsElec;
+    final electricity = elecUnits * room.ratePerUnit;
 
-    // Gas (metered) - only if the room has a gas rate and a reading is given.
+    // Gas (metered) - only if the room has a gas rate and a reading is given,
+    // and the tenant does not pay utilities directly.
     double gasUnits = 0, gasCharge = 0, gasCurr = room.gasReading;
-    if (room.hasGas && gasCurrent != null) {
+    if (!room.tenantPaysUtilities && room.hasGas && gasCurrent != null) {
       gasCurr = gasCurrent;
-      gasUnits = gasCurrent - room.gasReading;
+      gasUnits = (gasCurrent - room.gasReading) + room.carryUnitsGas;
       if (gasUnits < 0) gasUnits = 0;
       gasCharge = gasUnits * room.gasRate;
     }
 
     // Water (metered).
     double waterUnits = 0, waterCharge = 0, waterCurr = room.waterReading;
-    if (room.hasWater && waterCurrent != null) {
+    if (!room.tenantPaysUtilities && room.hasWater && waterCurrent != null) {
       waterCurr = waterCurrent;
-      waterUnits = waterCurrent - room.waterReading;
+      waterUnits = (waterCurrent - room.waterReading) + room.carryUnitsWater;
       if (waterUnits < 0) waterUnits = 0;
       waterCharge = waterUnits * room.waterRate;
     }
@@ -639,7 +697,7 @@ class DBHelper {
       basicRent: room.basicRent,
       previousReading: room.lastReading,
       currentReading: currentReading,
-      units: units,
+      units: elecUnits,
       ratePerUnit: room.ratePerUnit,
       electricityCharge: electricity,
       previousBalance: room.balance,
@@ -677,6 +735,10 @@ class DBHelper {
           'last_reading': currentReading,
           'gas_reading': gasCurr,
           'water_reading': waterCurr,
+          // Carried units have now been billed - clear them.
+          'carry_units_elec': 0,
+          'carry_units_gas': 0,
+          'carry_units_water': 0,
         },
         where: 'id = ?',
         whereArgs: [room.id],

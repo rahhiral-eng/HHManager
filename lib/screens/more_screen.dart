@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import 'settings_screen.dart';
 import 'app_settings_screen.dart';
 import 'agreements_screen.dart';
+import 'analytics_screen.dart';
 import 'properties_screen.dart';
 
 class MoreScreen extends StatefulWidget {
@@ -165,15 +166,13 @@ class _MoreScreenState extends State<MoreScreen> {
           Center(
             child: Column(
               children: [
-                (AppSettings.instance.logoPath != null && File(AppSettings.instance.logoPath!).existsSync())
-                    ? Image.file(File(AppSettings.instance.logoPath!), width: 130, height: 130, fit: BoxFit.contain)
-                    : Image.asset('assets/logo.png', width: 130),
+                Image.asset('assets/logo.png', width: 150),
                 const SizedBox(height: 6),
-                Text(
-                  AppSettings.instance.businessName,
+                const Text(
+                  'Rentavya',
                   style: TextStyle(
                       color: AppColors.gold,
-                      fontSize: 18,
+                      fontSize: 20,
                       fontWeight: FontWeight.w800),
                 ),
                 Text(
@@ -185,15 +184,32 @@ class _MoreScreenState extends State<MoreScreen> {
             ),
           ),
           const SizedBox(height: 18),
+          _ownerDetailsCard(),
+          const SizedBox(height: 14),
           Card(
             margin: EdgeInsets.zero,
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: const Text('Agreements'),
+                  leading: const Icon(Icons.insights_outlined),
+                  title: const Text('Analytics'),
                   subtitle: Text(
-                    'Rental Agreements, Deposits, Verification, Expiry.',
+                    'Ranking, Comparison, And Smart Insights.',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12),
+                  ),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const AnalyticsScreen()));
+                    setState(() {});
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.folder_shared_outlined),
+                  title: const Text('Tenant\'s Documents'),
+                  subtitle: Text(
+                    'Agreements, Deposits, IDs, Verification, Expiry.',
                     style: TextStyle(
                         color: AppColors.textSecondary, fontSize: 12),
                   ),
@@ -274,49 +290,47 @@ class _MoreScreenState extends State<MoreScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: FutureBuilder<List<Property>>(
-                future: DBHelper.instance.getProperties(),
-                builder: (context, snap) {
-                  final props = snap.data ?? const <Property>[];
-                  final s = AppSettings.instance;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Owner Details',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 15)),
-                      const SizedBox(height: 8),
-                      if (s.brandName.isNotEmpty)
-                        _kv('Brand', s.brandName),
-                      _kv('Owner Name',
-                          s.owner.isEmpty ? 'Not set' : s.owner),
-                      _kv('Phone Number',
-                          s.phone.isEmpty ? 'Not set' : s.phone),
-                      _kv('PAN Number',
-                          s.panNumber.isEmpty ? 'Not set' : s.panNumber),
-                      _kv('Properties', '${props.length}'),
-                      if (props.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4, left: 2),
-                          child: Text(
-                            props.map((p) => p.name).join(', '),
-                            style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _ownerDetailsCard() {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: FutureBuilder<List<Property>>(
+          future: DBHelper.instance.getProperties(),
+          builder: (context, snap) {
+            final props = snap.data ?? const <Property>[];
+            final s = AppSettings.instance;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Owner Details',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 8),
+                if (s.brandName.isNotEmpty) _kv('Brand', s.brandName),
+                _kv('Owner Name', s.owner.isEmpty ? 'Not set' : s.owner),
+                _kv('Phone Number', s.phone.isEmpty ? 'Not set' : s.phone),
+                _kv('PAN Number',
+                    s.panNumber.isEmpty ? 'Not set' : s.panNumber),
+                _kv('Properties', '${props.length}'),
+                if (props.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, left: 2),
+                    child: Text(
+                      props.map((p) => p.name).join(', '),
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 12),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

@@ -49,7 +49,7 @@ class PropertySwitcherTitle extends StatelessWidget {
               ListTile(
                 leading: const CircleAvatar(
                   backgroundColor: AppColors.gold,
-                  child: Icon(Icons.apartment, color: Colors.black, size: 18),
+                  child: Icon(Icons.apartment, color: Colors.white, size: 18),
                 ),
                 title: const Text('All Properties'),
                 trailing: allSelected
@@ -69,7 +69,7 @@ class PropertySwitcherTitle extends StatelessWidget {
                   child: Text(p.prefix,
                       style: TextStyle(
                           color: (!allSelected && p.id == activeId)
-                              ? Colors.black
+                              ? Colors.white
                               : AppColors.gold,
                           fontWeight: FontWeight.w800,
                           fontSize: 12)),
