@@ -9,6 +9,7 @@ import 'account_settings_screen.dart';
 import 'agreements_screen.dart';
 import 'analytics_screen.dart';
 import 'app_settings_screen.dart';
+import 'closing_screen.dart';
 import 'drive_backup_screen.dart';
 
 class MoreScreen extends StatefulWidget {
@@ -124,6 +125,21 @@ class _MoreScreenState extends State<MoreScreen> {
                   onTap: () async {
                     await Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const AppSettingsScreen()));
+                    setState(() {});
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.lock_clock_outlined),
+                  title: const Text('Closing & Lock'),
+                  subtitle: Text(
+                    'Close & Lock A Month Or Financial Year.',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12),
+                  ),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const ClosingScreen()));
                     setState(() {});
                   },
                 ),

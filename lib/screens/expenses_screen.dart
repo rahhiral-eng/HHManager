@@ -49,7 +49,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         text: expense == null ? '' : Fmt.reading(expense.amount));
     final notesC = TextEditingController(text: expense?.notes ?? '');
     String category = expense?.category ?? 'General';
+    int roomId = expense?.roomId ?? 0;
     const cats = ['General', 'Repair', 'Maintenance', 'Salary', 'Utility', 'Other'];
+    final rooms = await DBHelper.instance
+        .getRooms(propertyId: AppSettings.instance.activePropertyId);
 
     final saved = await showDialog<bool>(
       context: context,
@@ -81,6 +84,22 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   onChanged: (v) => setInner(() => category = v ?? 'General'),
                 ),
                 const SizedBox(height: 10),
+                DropdownButtonFormField<int>(
+                  value: roomId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                      labelText: 'Unit (Optional - for per-unit analytics)'),
+                  items: [
+                    const DropdownMenuItem(value: 0, child: Text('Whole property')),
+                    for (final r in rooms)
+                      DropdownMenuItem(
+                          value: r.id,
+                          child: Text('Room ${r.roomNumber}'
+                              '${r.tenantName.isNotEmpty ? ' - ${r.tenantName}' : ''}')),
+                  ],
+                  onChanged: (v) => setInner(() => roomId = v ?? 0),
+                ),
+                const SizedBox(height: 10),
                 TextField(
                   controller: notesC,
                   decoration:
@@ -109,6 +128,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 if (expense == null) {
                   await DBHelper.instance.insertExpense(Expense(
                     propertyId: AppSettings.instance.activePropertyId,
+                    roomId: roomId,
                     title: titleC.text.trim(),
                     amount: amount,
                     category: category,
@@ -120,6 +140,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   await DBHelper.instance.updateExpense(Expense(
                     id: expense.id,
                     propertyId: expense.propertyId,
+                    roomId: roomId,
                     title: titleC.text.trim(),
                     amount: amount,
                     category: category,

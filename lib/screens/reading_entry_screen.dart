@@ -169,6 +169,15 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
   Future<void> _generateBill() async {
     // Safety net: never allow a second bill for the same room and month.
     final monthKey = Fmt.monthKey(DateTime.now());
+    // Respect a monthly/annual lock.
+    final locked = await DBHelper.instance.isMonthEditLocked(
+        propertyId: room.propertyId, monthKey: monthKey);
+    if (locked) {
+      if (!mounted) return;
+      _snack('${Fmt.monthLabel(monthKey)} is closed and locked. '
+          'Unlock it in Settings > Closing & Lock to make changes.');
+      return;
+    }
     final existing =
         await DBHelper.instance.getBillForRoomMonth(room.id!, monthKey);
     if (existing != null) {

@@ -586,6 +586,7 @@ class Property {
 class Expense {
   final int? id;
   final int propertyId;
+  final int roomId; // 0 = whole property; else a specific unit
   final String title;
   final double amount;
   final String category;
@@ -596,6 +597,7 @@ class Expense {
   const Expense({
     this.id,
     required this.propertyId,
+    this.roomId = 0,
     required this.title,
     required this.amount,
     this.category = 'General',
@@ -607,6 +609,7 @@ class Expense {
   Map<String, dynamic> toMap() => {
         'id': id,
         'property_id': propertyId,
+        'room_id': roomId,
         'title': title,
         'amount': amount,
         'category': category,
@@ -618,6 +621,7 @@ class Expense {
   factory Expense.fromMap(Map<String, dynamic> m) => Expense(
         id: m['id'] as int?,
         propertyId: (m['property_id'] as int?) ?? 0,
+        roomId: (m['room_id'] as int?) ?? 0,
         title: (m['title'] ?? '') as String,
         amount: (m['amount'] as num?)?.toDouble() ?? 0,
         category: (m['category'] ?? 'General') as String,

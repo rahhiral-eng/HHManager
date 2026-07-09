@@ -43,6 +43,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
 
     setState(() => _saving = true);
+    // Respect a monthly/annual lock on the bill's month.
+    final locked = await DBHelper.instance.isMonthEditLocked(
+        propertyId: widget.bill.propertyId, monthKey: widget.bill.monthKey);
+    if (locked) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${Fmt.monthLabel(widget.bill.monthKey)} is closed '
+              'and locked. Unlock it in Settings > Closing & Lock first.')));
+      return;
+    }
     await DBHelper.instance.recordPayment(Payment(
       billId: widget.bill.id!,
       roomId: widget.bill.roomId,

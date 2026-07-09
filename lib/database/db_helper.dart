@@ -23,7 +23,7 @@ class DBHelper {
   Future<Database> _init() async {
     final dbPath = join(await getDatabasesPath(), 'rentavya.db');
     return openDatabase(dbPath,
-        version: 9, onCreate: _onCreate, onUpgrade: _onUpgrade);
+        version: 11, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
@@ -118,6 +118,33 @@ class DBHelper {
         await db.execute('ALTER TABLE properties ADD COLUMN $c');
       }
     }
+    if (oldV < 10) {
+      // The expenses table may not exist yet on very old installs; guard it.
+      await _createExpensesTable(db);
+      final cols = await db.rawQuery('PRAGMA table_info(expenses)');
+      final hasRoom = cols.any((c) => c['name'] == 'room_id');
+      if (!hasRoom) {
+        await db.execute(
+            'ALTER TABLE expenses ADD COLUMN room_id INTEGER NOT NULL DEFAULT 0');
+      }
+    }
+    if (oldV < 11) {
+      await _createLocksTable(db);
+    }
+  }
+
+  Future<void> _createLocksTable(Database db) async {
+    // A period lock: scope 'month' (period_key = yyyy-MM) or 'year'
+    // (period_key = yyyy). Once locked, edits within that period are blocked.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS period_locks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        property_id INTEGER NOT NULL DEFAULT 0,
+        scope TEXT NOT NULL DEFAULT 'month',
+        period_key TEXT NOT NULL DEFAULT '',
+        locked_at TEXT NOT NULL DEFAULT ''
+      )
+    ''');
   }
 
   Future<void> _createAgreementsTable(Database db) async {
@@ -142,6 +169,7 @@ class DBHelper {
       CREATE TABLE IF NOT EXISTS expenses (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         property_id INTEGER NOT NULL DEFAULT 0,
+        room_id INTEGER NOT NULL DEFAULT 0,
         title TEXT NOT NULL DEFAULT '',
         amount REAL NOT NULL DEFAULT 0,
         category TEXT NOT NULL DEFAULT 'General',
@@ -369,6 +397,7 @@ class DBHelper {
         {'key': 'active_property_id', 'value': '0'});
     await _createExpensesTable(db);
     await _createAgreementsTable(db);
+    await _createLocksTable(db);
   }
 
   // ------------------------------------------------------------ Properties
@@ -1258,6 +1287,179 @@ class DBHelper {
   Future<void> deleteExpense(int id) async {
     final d = await db;
     await d.delete('expenses', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // --------------------------------------------------- Maintenance analytics
+
+  /// Maintenance/Repair expenses for a property, most recent first.
+  Future<List<Expense>> getMaintenanceExpenses({required int propertyId}) async {
+    final d = await db;
+    final rows = await d.query(
+      'expenses',
+      where: "property_id = ? AND category IN ('Maintenance','Repair')",
+      whereArgs: [propertyId],
+      orderBy: 'date DESC',
+    );
+    return rows.map(Expense.fromMap).toList();
+  }
+
+  /// Totals maintenance spend grouped by month_key (yyyy-MM) for the property.
+  Future<Map<String, double>> maintenanceByMonth(
+      {required int propertyId}) async {
+    final list = await getMaintenanceExpenses(propertyId: propertyId);
+    final out = <String, double>{};
+    for (final e in list) {
+      out[e.monthKey] = (out[e.monthKey] ?? 0) + e.amount;
+    }
+    return out;
+  }
+
+  /// Per-unit maintenance summary for a property: total spent and repair count
+  /// for each room that has tagged maintenance. Returns entries sorted by
+  /// total spend (highest first). roomId 0 (whole-property) is grouped under
+  /// a null room.
+  Future<List<Map<String, dynamic>>> maintenanceByUnit(
+      {required int propertyId}) async {
+    final list = await getMaintenanceExpenses(propertyId: propertyId);
+    final rooms = await getRooms(propertyId: propertyId);
+    final roomById = {for (final r in rooms) r.id: r};
+    final agg = <int, Map<String, dynamic>>{};
+    for (final e in list) {
+      final a = agg.putIfAbsent(
+          e.roomId,
+          () => {
+                'roomId': e.roomId,
+                'label': e.roomId == 0
+                    ? 'Whole property'
+                    : 'Room ${roomById[e.roomId]?.roomNumber ?? e.roomId}',
+                'total': 0.0,
+                'count': 0,
+                'titles': <String>[],
+              });
+      a['total'] = (a['total'] as double) + e.amount;
+      a['count'] = (a['count'] as int) + 1;
+      (a['titles'] as List<String>).add(e.title);
+    }
+    final result = agg.values.toList()
+      ..sort((a, b) => (b['total'] as double).compareTo(a['total'] as double));
+    return result;
+  }
+
+
+  // ------------------------------------------------- Period locks / closing
+
+  /// Whether a given period is locked. scope = 'month' (key yyyy-MM) or
+  /// 'year' (key yyyy).
+  Future<bool> isPeriodLocked({
+    required int propertyId,
+    required String scope,
+    required String periodKey,
+  }) async {
+    final d = await db;
+    final rows = await d.query('period_locks',
+        where: 'property_id = ? AND scope = ? AND period_key = ?',
+        whereArgs: [propertyId, scope, periodKey],
+        limit: 1);
+    return rows.isNotEmpty;
+  }
+
+  /// True if the month containing [monthKey] is locked, OR the year that
+  /// contains it is locked. Used to guard edits.
+  Future<bool> isMonthEditLocked({
+    required int propertyId,
+    required String monthKey,
+  }) async {
+    if (monthKey.length < 4) return false;
+    final year = monthKey.substring(0, 4);
+    if (await isPeriodLocked(
+        propertyId: propertyId, scope: 'month', periodKey: monthKey)) {
+      return true;
+    }
+    return isPeriodLocked(
+        propertyId: propertyId, scope: 'year', periodKey: year);
+  }
+
+  Future<void> lockPeriod({
+    required int propertyId,
+    required String scope,
+    required String periodKey,
+  }) async {
+    final d = await db;
+    final exists = await isPeriodLocked(
+        propertyId: propertyId, scope: scope, periodKey: periodKey);
+    if (exists) return;
+    await d.insert('period_locks', {
+      'property_id': propertyId,
+      'scope': scope,
+      'period_key': periodKey,
+      'locked_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<void> unlockPeriod({
+    required int propertyId,
+    required String scope,
+    required String periodKey,
+  }) async {
+    final d = await db;
+    await d.delete('period_locks',
+        where: 'property_id = ? AND scope = ? AND period_key = ?',
+        whereArgs: [propertyId, scope, periodKey]);
+  }
+
+  /// Pre-close readiness for a month: counts occupied rooms without a bill for
+  /// the month, and bills not fully paid. Returns a summary map.
+  Future<Map<String, dynamic>> monthCloseReadiness({
+    required int propertyId,
+    required String monthKey,
+  }) async {
+    final rooms = await getRooms(propertyId: propertyId);
+    final occupied = rooms.where((r) => r.isOccupied).toList();
+    final bills = await getBillsForMonth(monthKey, propertyId: propertyId);
+    final billedRoomIds = bills.map((b) => b.roomId).toSet();
+    final missing = occupied
+        .where((r) => !billedRoomIds.contains(r.id))
+        .map((r) => 'Room ${r.roomNumber}')
+        .toList();
+    final unpaid = bills
+        .where((b) => b.status != BillStatus.paid)
+        .map((b) => 'Room ${b.roomNumber} (${b.status})')
+        .toList();
+    return {
+      'occupiedCount': occupied.length,
+      'billedCount': bills.length,
+      'missingBills': missing, // occupied rooms with no bill this month
+      'unpaidBills': unpaid, // bills pending/partial
+      'ready': missing.isEmpty && unpaid.isEmpty,
+    };
+  }
+
+  /// Annual financial summary for a year (yyyy): totals across the 12 months.
+  Future<Map<String, dynamic>> annualSummary({
+    required int propertyId,
+    required String year,
+  }) async {
+    double billed = 0, collected = 0, expenses = 0, outstanding = 0;
+    for (int m = 1; m <= 12; m++) {
+      final mk = '$year-${m.toString().padLeft(2, '0')}';
+      final bills = await getBillsForMonth(mk, propertyId: propertyId);
+      for (final b in bills) {
+        billed += b.totalDue;
+        collected += b.amountPaid;
+        outstanding += (b.totalDue - b.amountPaid);
+      }
+      final exp = await getExpensesForMonth(mk, propertyId: propertyId);
+      for (final e in exp) {
+        expenses += e.amount;
+      }
+    }
+    return {
+      'billed': billed,
+      'collected': collected,
+      'expenses': expenses,
+      'outstanding': outstanding,
+      'netProfit': collected - expenses,
+    };
   }
 
   // --------------------------------------------------------------- Stats

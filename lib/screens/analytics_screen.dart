@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../services/analytics_service.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
+import 'maintenance_analytics_screen.dart';
 
 /// Business analytics: property ranking, side-by-side comparison, and
 /// smart insights.
@@ -108,6 +109,22 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           : ListView(
               padding: const EdgeInsets.all(12),
               children: [
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: const Icon(Icons.build_outlined,
+                        color: AppColors.gold),
+                    title: const Text('Maintenance Analytics'),
+                    subtitle: Text(
+                      'Spend by unit, monthly trend, frequent-repair flags.',
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 12),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const MaintenanceAnalyticsScreen())),
+                  ),
+                ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [

@@ -11,6 +11,7 @@ import '../widgets/quick_pay.dart';
 import 'properties_screen.dart';
 import '../widgets/donut_chart.dart';
 import 'reading_entry_screen.dart';
+import 'rent_calendar_screen.dart';
 import 'room_detail_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -126,7 +127,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
-        actions: const [],
+        actions: [
+          IconButton(
+            tooltip: 'Rent Collection Calendar',
+            icon: const Icon(Icons.calendar_month_outlined,
+                color: AppColors.gold),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const RentCalendarScreen())),
+          ),
+        ],
       ),
       body: _loading
           ? const Center(
