@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../core/constants.dart';
 import '../database/db_helper.dart';
+import '../services/ocr_service.dart';
 import '../services/settings_service.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
@@ -251,13 +253,110 @@ class _BatchReadingScreenState extends State<BatchReadingScreen> {
   }
 
   Widget _readingField(String label, TextEditingController c) {
-    return TextField(
-      controller: c,
-      keyboardType: TextInputType.number,
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: c,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: label,
+              isDense: true,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Scan from photo',
+          icon: const Icon(Icons.document_scanner_outlined,
+              color: AppColors.gold),
+          onPressed: () => _scanInto(c, label),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _scanInto(TextEditingController target, String label) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
       ),
     );
+    if (source == null) return;
+    final XFile? shot;
+    try {
+      shot = await ImagePicker().pickImage(source: source, imageQuality: 90);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Could not open: $e')));
+      }
+      return;
+    }
+    if (shot == null) return;
+    if (mounted) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(
+            child: CircularProgressIndicator(color: AppColors.gold)),
+      );
+    }
+    final numbers = await OcrService.readNumbers(shot.path);
+    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    if (numbers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('No numbers detected. Try a clearer photo.')));
+      return;
+    }
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Tap the correct reading',
+                  style:
+                      TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final n in numbers)
+                    ActionChip(
+                      label: Text(n,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w600)),
+                      onPressed: () => Navigator.pop(context, n),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null) return;
+    setState(() => target.text = chosen);
   }
 }

@@ -22,6 +22,7 @@ dependencies:
   googleapis: ^13.2.0
   extension_google_sign_in_as_googleapis_auth: ^2.0.12
   http: ^1.2.0
+  google_mlkit_text_recognition: ^0.13.0
 
 dependency_overrides:
   # Pin to a version new enough to avoid the removed v1 embedding (Registrar)
