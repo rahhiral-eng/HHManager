@@ -506,6 +506,8 @@ class Property {
   final String upiId;
   final String logoPath;
   final String qrPath;
+  final String logoData; // base64 of logo image (survives DB backup)
+  final String qrData;   // base64 of QR image (survives DB backup)
   final String prefix; // bill-number prefix, e.g. HH / DH
   final String createdAt;
 
@@ -517,6 +519,8 @@ class Property {
     this.upiId = '',
     this.logoPath = '',
     this.qrPath = '',
+    this.logoData = '',
+    this.qrData = '',
     this.prefix = 'HH',
     this.createdAt = '',
   });
@@ -529,6 +533,8 @@ class Property {
     String? upiId,
     String? logoPath,
     String? qrPath,
+    String? logoData,
+    String? qrData,
     String? prefix,
     String? createdAt,
   }) {
@@ -540,6 +546,8 @@ class Property {
       upiId: upiId ?? this.upiId,
       logoPath: logoPath ?? this.logoPath,
       qrPath: qrPath ?? this.qrPath,
+      logoData: logoData ?? this.logoData,
+      qrData: qrData ?? this.qrData,
       prefix: prefix ?? this.prefix,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -553,6 +561,8 @@ class Property {
         'upi_id': upiId,
         'logo_path': logoPath,
         'qr_path': qrPath,
+        'logo_data': logoData,
+        'qr_data': qrData,
         'prefix': prefix,
         'created_at': createdAt,
       };
@@ -565,6 +575,8 @@ class Property {
         upiId: (m['upi_id'] ?? '') as String,
         logoPath: (m['logo_path'] ?? '') as String,
         qrPath: (m['qr_path'] ?? '') as String,
+        logoData: (m['logo_data'] ?? '') as String,
+        qrData: (m['qr_data'] ?? '') as String,
         prefix: (m['prefix'] ?? 'HH') as String,
         createdAt: (m['created_at'] ?? '') as String,
       );

@@ -275,9 +275,13 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
   }
 
   /// Fills tenant name and deposit from the selected room's existing data,
-  /// so the owner doesn't retype what the app already knows.
+  /// so the owner doesn't retype what the app already knows. For a new
+  /// agreement this always reflects the currently selected room (switching
+  /// rooms updates both fields). When editing an existing agreement, the
+  /// saved values are kept.
   void _autofillFromRoom(int? roomId) {
     if (roomId == null) return;
+    if (widget.agreement != null) return; // editing: keep saved values
     Room? room;
     for (final r in _rooms) {
       if (r.id == roomId) {
@@ -286,14 +290,10 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
       }
     }
     if (room == null) return;
-    // Only auto-fill empty fields, so manual edits aren't overwritten.
-    if (_tenant.text.trim().isEmpty && room.tenantName.trim().isNotEmpty) {
-      _tenant.text = room.tenantName;
-    }
-    if ((double.tryParse(_deposit.text.trim()) ?? 0) == 0 &&
-        room.securityDeposit > 0) {
-      _deposit.text = Fmt.reading(room.securityDeposit);
-    }
+    _tenant.text = room.tenantName;
+    _deposit.text = room.securityDeposit > 0
+        ? Fmt.reading(room.securityDeposit)
+        : '';
     setState(() {});
   }
 

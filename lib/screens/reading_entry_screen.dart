@@ -46,6 +46,10 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
 
   double get _extraTotal => _extras.fold<double>(0, (s, e) => s + e.amount);
 
+  /// True when this room's tenant pays utilities directly - no meter readings
+  /// are collected and no utility charges appear on the bill.
+  bool get _tpu => widget.room.tenantPaysUtilities;
+
   /// Single source of truth for the bill total shown in preview, in the
   /// confirm dialog, and (matching) computed in generateBill.
   double? get _grandTotal {
@@ -188,6 +192,45 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
       return;
     }
 
+    // Tenant pays utilities directly: no meter reading needed. Generate the
+    // bill from rent + fixed charges + extras only.
+    if (_tpu) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Generate Bill?'),
+          content: Text(
+            'This tenant pays utilities directly, so the bill covers rent, '
+            'fixed charges and any extras only. Total due will be '
+            '${Fmt.money(_grandTotal ?? 0)}. Once generated, the bill is '
+            'locked and cannot be changed.',
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Generate Bill')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      setState(() => _saving = true);
+      final bill = await DBHelper.instance.generateBill(
+        room: widget.room,
+        currentReading: widget.room.lastReading,
+        units: 0,
+        meterNote: '',
+        gasCurrent: null,
+        waterCurrent: null,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(MaterialPageRoute(
+          builder: (_) => BillDetailScreen(billId: bill.id!)));
+      return;
+    }
+
     final current = _current;
     final units = _units;
     if (current == null) {
@@ -275,15 +318,37 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _currentC,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-                labelText:
-                    'Electricity current reading (prev ${Fmt.reading(room.lastReading)})'),
-            onChanged: (_) => setState(() {}),
-          ),
-          if (_mode == 'replaced') ...[
+          if (_tpu)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline,
+                        color: AppColors.gold, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Tenant pays utilities directly. No meter readings '
+                        'needed - only rent, fixed charges and extras apply.',
+                        style: TextStyle(
+                            color: AppColors.textSecondary, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (!_tpu)
+            TextField(
+              controller: _currentC,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                  labelText:
+                      'Electricity current reading (prev ${Fmt.reading(room.lastReading)})'),
+              onChanged: (_) => setState(() {}),
+            ),
+          if (!_tpu && _mode == 'replaced') ...[
             const SizedBox(height: 12),
             TextField(
               controller: _oldFinalC,
@@ -310,7 +375,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
               ),
             ),
           ],
-          if (_mode == 'reset') ...[
+          if (!_tpu && _mode == 'reset') ...[
             const SizedBox(height: 12),
             TextField(
               controller: _newStartC,
@@ -320,7 +385,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
               onChanged: (_) => setState(() {}),
             ),
           ],
-          if (_mode != 'normal')
+          if (!_tpu && _mode != 'normal')
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: TextButton.icon(
@@ -329,7 +394,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
                 label: const Text('Back To Normal Reading'),
               ),
             ),
-          if (room.hasGas) ...[
+          if (!_tpu && room.hasGas) ...[
             const SizedBox(height: 12),
             TextField(
               controller: _gasC,
@@ -340,7 +405,7 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
               onChanged: (_) => setState(() {}),
             ),
           ],
-          if (room.hasWater) ...[
+          if (!_tpu && room.hasWater) ...[
             const SizedBox(height: 12),
             TextField(
               controller: _waterC,
@@ -357,13 +422,15 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
               padding: const EdgeInsets.all(14),
               child: Column(
                 children: [
-                  _previewRow('Units consumed',
-                      units == null ? '-' : Fmt.reading(units)),
-                  _previewRow('Electricity charges',
-                      electricity == null ? '-' : Fmt.money(electricity)),
-                  if (room.hasGas)
+                  if (!_tpu)
+                    _previewRow('Units consumed',
+                        units == null ? '-' : Fmt.reading(units)),
+                  if (!_tpu)
+                    _previewRow('Electricity charges',
+                        electricity == null ? '-' : Fmt.money(electricity)),
+                  if (!_tpu && room.hasGas)
                     _previewRow('Gas charges', Fmt.money(gas)),
-                  if (room.hasWater)
+                  if (!_tpu && room.hasWater)
                     _previewRow('Water charges', Fmt.money(water)),
                   _previewRow('Basic rent', Fmt.money(room.basicRent)),
                   if (room.parking > 0)

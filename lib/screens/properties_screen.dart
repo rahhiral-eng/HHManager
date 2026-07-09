@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -205,6 +206,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       : widget.property!.logoPath;
   late String? _qrPath =
       (widget.property?.qrPath ?? '').isEmpty ? null : widget.property!.qrPath;
+  late String _logoData = widget.property?.logoData ?? '';
+  late String _qrData = widget.property?.qrData ?? '';
 
   final _picker = ImagePicker();
 
@@ -258,6 +261,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         prefix: prefix,
         logoPath: _logoPath ?? '',
         qrPath: _qrPath ?? '',
+        logoData: _logoData,
+        qrData: _qrData,
       ));
     } else {
       await DBHelper.instance.insertProperty(Property(
@@ -268,6 +273,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         prefix: prefix,
         logoPath: _logoPath ?? '',
         qrPath: _qrPath ?? '',
+        logoData: _logoData,
+        qrData: _qrData,
       ));
     }
     // If we edited the active property, refresh its cached branding.
@@ -302,14 +309,26 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
           const SizedBox(height: 10),
           Row(
             children: [
-              _imageBox('Logo', _logoPath, () async {
+              _imageBox('Logo', _logoPath, _logoData, () async {
                 final path = await _pickImage('logo');
-                if (path != null) setState(() => _logoPath = path);
+                if (path != null) {
+                  final data = base64Encode(await File(path).readAsBytes());
+                  setState(() {
+                    _logoPath = path;
+                    _logoData = data;
+                  });
+                }
               }),
               const SizedBox(width: 16),
-              _imageBox('Payment QR', _qrPath, () async {
+              _imageBox('Payment QR', _qrPath, _qrData, () async {
                 final path = await _pickImage('qr');
-                if (path != null) setState(() => _qrPath = path);
+                if (path != null) {
+                  final data = base64Encode(await File(path).readAsBytes());
+                  setState(() {
+                    _qrPath = path;
+                    _qrData = data;
+                  });
+                }
               }),
             ],
           ),
@@ -324,7 +343,34 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     );
   }
 
-  Widget _imageBox(String label, String? path, VoidCallback onTap) {
+  Widget _imageBox(String label, String? path, String data, VoidCallback onTap) {
+    Widget preview;
+    if (path != null && File(path).existsSync()) {
+      preview = ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.file(File(path), fit: BoxFit.contain),
+      );
+    } else if (data.isNotEmpty) {
+      // File missing (e.g. after a restore) but the image survived in the DB.
+      preview = ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.memory(base64Decode(data), fit: BoxFit.contain),
+      );
+    } else {
+      preview = Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.add_photo_alternate_outlined,
+                color: AppColors.gold),
+            const SizedBox(height: 4),
+            Text('Tap To Set',
+                style: TextStyle(
+                    color: AppColors.textSecondary, fontSize: 11)),
+          ],
+        ),
+      );
+    }
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -342,25 +388,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.gold.withOpacity(0.4)),
               ),
-              child: (path != null && File(path).existsSync())
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.file(File(path), fit: BoxFit.contain),
-                    )
-                  : Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.add_photo_alternate_outlined,
-                              color: AppColors.gold),
-                          const SizedBox(height: 4),
-                          Text('Tap To Set',
-                              style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 11)),
-                        ],
-                      ),
-                    ),
+              child: preview,
             ),
           ),
         ],

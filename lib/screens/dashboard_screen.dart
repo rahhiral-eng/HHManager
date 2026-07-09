@@ -126,30 +126,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
-        actions: [
-          Builder(builder: (context) {
-            final mode = AppSettings.instance.themeMode;
-            final effectiveDark = mode == 'dark' ||
-                (mode == 'system' &&
-                    MediaQuery.platformBrightnessOf(context) ==
-                        Brightness.dark);
-            return Row(
-              children: [
-                Icon(
-                  effectiveDark ? Icons.dark_mode : Icons.light_mode,
-                  color: AppColors.gold,
-                  size: 20,
-                ),
-                Switch(
-                  value: effectiveDark,
-                  onChanged: (v) {
-                    AppSettings.instance.setThemeMode(v ? 'dark' : 'light');
-                  },
-                ),
-              ],
-            );
-          }),
-        ],
+        actions: const [],
       ),
       body: _loading
           ? const Center(

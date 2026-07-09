@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -21,6 +22,9 @@ class AppSettings extends ChangeNotifier {
   String phone = '';
   String panNumber = '';
   String themeMode = 'light'; // 'light' | 'dark' | 'system'
+  // In 'system' mode this mirrors the OS brightness, set from the root widget
+  // so AppColors and the MaterialApp theme always agree.
+  bool systemDark = false;
   String backupFrequency = 'weekly'; // 'manual' | 'daily' | 'weekly' | 'monthly'
   String lastDriveBackup = ''; // ISO timestamp of the last successful Drive backup
   double fontScale = 1.0; // 0.85 .. 1.3
@@ -33,6 +37,8 @@ class AppSettings extends ChangeNotifier {
   String upiId = '';
   String? logoPath;
   String? qrPath;
+  String logoData = ''; // base64; primary source that survives DB backup
+  String qrData = '';
 
   bool _loaded = false;
   bool get isLoaded => _loaded;
@@ -79,6 +85,8 @@ class AppSettings extends ChangeNotifier {
       upiId = prop.upiId;
       logoPath = prop.logoPath.isEmpty ? null : prop.logoPath;
       qrPath = prop.qrPath.isEmpty ? null : prop.qrPath;
+      logoData = prop.logoData;
+      qrData = prop.qrData;
     } else {
       // No active property yet.
       businessName = '';
@@ -87,6 +95,8 @@ class AppSettings extends ChangeNotifier {
       upiId = '';
       logoPath = null;
       qrPath = null;
+      logoData = '';
+      qrData = '';
     }
   }
 
@@ -188,10 +198,11 @@ class AppSettings extends ChangeNotifier {
       } catch (_) {}
     }
     logoPath = dest.path;
+    logoData = base64Encode(await dest.readAsBytes());
     final prop = await DBHelper.instance.getProperty(activePropertyId);
     if (prop != null) {
       await DBHelper.instance
-          .updateProperty(prop.copyWith(logoPath: dest.path));
+          .updateProperty(prop.copyWith(logoPath: dest.path, logoData: logoData));
     }
     notifyListeners();
   }
@@ -209,18 +220,22 @@ class AppSettings extends ChangeNotifier {
       } catch (_) {}
     }
     qrPath = dest.path;
+    qrData = base64Encode(await dest.readAsBytes());
     final prop = await DBHelper.instance.getProperty(activePropertyId);
     if (prop != null) {
-      await DBHelper.instance.updateProperty(prop.copyWith(qrPath: dest.path));
+      await DBHelper.instance
+          .updateProperty(prop.copyWith(qrPath: dest.path, qrData: qrData));
     }
     notifyListeners();
   }
 
   Future<void> clearQr() async {
     qrPath = null;
+    qrData = '';
     final prop = await DBHelper.instance.getProperty(activePropertyId);
     if (prop != null) {
-      await DBHelper.instance.updateProperty(prop.copyWith(qrPath: ''));
+      await DBHelper.instance
+          .updateProperty(prop.copyWith(qrPath: '', qrData: ''));
     }
     notifyListeners();
   }

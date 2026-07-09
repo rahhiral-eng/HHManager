@@ -19,9 +19,9 @@ class AppColors {
     final m = AppSettings.instance.themeMode;
     if (m == 'dark') return false;
     if (m == 'light') return true;
-    // system
-    return WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-        Brightness.light;
+    // system: use the OS brightness resolved by the root widget from
+    // MediaQuery - the same source MaterialApp uses - so they never disagree.
+    return !AppSettings.instance.systemDark;
   }
 
   static const Color gold = Brand.primary; // accent (blue)

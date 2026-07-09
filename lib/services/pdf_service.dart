@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../core/constants.dart';
+import '../database/db_helper.dart';
 import '../models/models.dart';
 import 'settings_service.dart';
 
@@ -14,6 +16,12 @@ import 'settings_service.dart';
 /// unit, amount paid, or balance after payment.
 class PdfService {
   static Future<pw.MemoryImage> _logo() async {
+    final d = AppSettings.instance.logoData;
+    if (d.isNotEmpty) {
+      try {
+        return pw.MemoryImage(base64Decode(d));
+      } catch (_) {}
+    }
     return _logoFromPath(AppSettings.instance.logoPath);
   }
 
@@ -26,6 +34,12 @@ class PdfService {
   }
 
   static Future<pw.MemoryImage?> _qr() async {
+    final d = AppSettings.instance.qrData;
+    if (d.isNotEmpty) {
+      try {
+        return pw.MemoryImage(base64Decode(d));
+      } catch (_) {}
+    }
     return _qrFromPath(AppSettings.instance.qrPath);
   }
 
@@ -34,6 +48,30 @@ class PdfService {
       return pw.MemoryImage(await File(path).readAsBytes());
     }
     return null;
+  }
+
+  /// Logo for a specific bill: prefer the property's stored base64 (survives
+  /// backup/restore), then a live file path, then the bundled app logo.
+  static Future<pw.MemoryImage> _logoForBill(Bill b) async {
+    final prop = await DBHelper.instance.getProperty(b.propertyId);
+    if (prop != null && prop.logoData.isNotEmpty) {
+      try {
+        return pw.MemoryImage(base64Decode(prop.logoData));
+      } catch (_) {}
+    }
+    return _logoFromPath(
+        b.bizLogo.isNotEmpty ? b.bizLogo : AppSettings.instance.logoPath);
+  }
+
+  static Future<pw.MemoryImage?> _qrForBill(Bill b) async {
+    final prop = await DBHelper.instance.getProperty(b.propertyId);
+    if (prop != null && prop.qrData.isNotEmpty) {
+      try {
+        return pw.MemoryImage(base64Decode(prop.qrData));
+      } catch (_) {}
+    }
+    return _qrFromPath(
+        b.bizQr.isNotEmpty ? b.bizQr : AppSettings.instance.qrPath);
   }
 
   static final PdfColor _gold = PdfColor.fromHex('#B8860B');
@@ -157,11 +195,13 @@ class PdfService {
       _kv('Basic Rent', Fmt.moneyRs(b.basicRent)),
       if (b.parking > 0) _kv('Parking', Fmt.moneyRs(b.parking)),
       if (b.maintenance > 0) _kv('Maintenance', Fmt.moneyRs(b.maintenance)),
-      _section('Electricity'),
-      _kv('Previous Reading', Fmt.reading(b.previousReading)),
-      _kv('Current Reading', Fmt.reading(b.currentReading)),
-      _kv('Units Consumed', Fmt.reading(b.units)),
-      _kv('Electricity Charges', Fmt.moneyRs(b.electricityCharge)),
+      if (b.electricityCharge > 0) ...[
+        _section('Electricity'),
+        _kv('Previous Reading', Fmt.reading(b.previousReading)),
+        _kv('Current Reading', Fmt.reading(b.currentReading)),
+        _kv('Units Consumed', Fmt.reading(b.units)),
+        _kv('Electricity Charges', Fmt.moneyRs(b.electricityCharge)),
+      ],
       if (b.gasCharge > 0) ...[
         _section('Gas'),
         _kv('Previous Reading', Fmt.reading(b.gasPrev)),
@@ -270,10 +310,8 @@ class PdfService {
     }
 
     for (final b in bills) {
-      final logo = await _logoFromPath(
-          b.bizLogo.isNotEmpty ? b.bizLogo : AppSettings.instance.logoPath);
-      final qr = await _qrFromPath(
-          b.bizQr.isNotEmpty ? b.bizQr : AppSettings.instance.qrPath);
+      final logo = await _logoForBill(b);
+      final qr = await _qrForBill(b);
       doc.addPage(pw.MultiPage(
         pageFormat: PdfPageFormat.a5,
         margin: const pw.EdgeInsets.all(24),
@@ -286,10 +324,8 @@ class PdfService {
 
   /// Rent bill PDF (A5, portrait).
   static Future<Uint8List> billPdf(Bill b) async {
-    final logo = await _logoFromPath(
-        b.bizLogo.isNotEmpty ? b.bizLogo : AppSettings.instance.logoPath);
-    final qr = await _qrFromPath(
-        b.bizQr.isNotEmpty ? b.bizQr : AppSettings.instance.qrPath);
+    final logo = await _logoForBill(b);
+    final qr = await _qrForBill(b);
     final doc = pw.Document();
     doc.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a5,

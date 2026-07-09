@@ -60,6 +60,10 @@ class _RentavyaAppState extends State<RentavyaApp>
           themeMode: themeMode,
           builder: (context, child) {
             final mq = MediaQuery.of(context);
+            // Keep AppColors in sync with the theme MaterialApp actually used,
+            // so 'System' mode resolves colours from one source of truth.
+            AppSettings.instance.systemDark =
+                mq.platformBrightness == Brightness.dark;
             return MediaQuery(
               data: mq.copyWith(textScaler: TextScaler.linear(scale)),
               child: child!,

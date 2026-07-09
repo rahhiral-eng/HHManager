@@ -23,7 +23,7 @@ class DBHelper {
   Future<Database> _init() async {
     final dbPath = join(await getDatabasesPath(), 'rentavya.db');
     return openDatabase(dbPath,
-        version: 8, onCreate: _onCreate, onUpgrade: _onUpgrade);
+        version: 9, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
@@ -108,6 +108,14 @@ class DBHelper {
         "blood_group TEXT NOT NULL DEFAULT ''",
       ]) {
         await db.execute('ALTER TABLE rooms ADD COLUMN $c');
+      }
+    }
+    if (oldV < 9) {
+      for (final c in [
+        "logo_data TEXT NOT NULL DEFAULT ''",
+        "qr_data TEXT NOT NULL DEFAULT ''",
+      ]) {
+        await db.execute('ALTER TABLE properties ADD COLUMN $c');
       }
     }
   }
@@ -349,6 +357,8 @@ class DBHelper {
         upi_id TEXT NOT NULL DEFAULT '',
         logo_path TEXT NOT NULL DEFAULT '',
         qr_path TEXT NOT NULL DEFAULT '',
+        logo_data TEXT NOT NULL DEFAULT '',
+        qr_data TEXT NOT NULL DEFAULT '',
         prefix TEXT NOT NULL DEFAULT 'HH',
         created_at TEXT NOT NULL DEFAULT ''
       )

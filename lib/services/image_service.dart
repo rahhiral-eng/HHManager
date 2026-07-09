@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../core/constants.dart';
+import '../database/db_helper.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import 'settings_service.dart';
@@ -14,6 +16,12 @@ import 'settings_service.dart';
 /// approved dark mockup (logo + ROOM NO. box, gold total bar). No `printing`
 /// dependency is used.
 class ImageService {
+  static Future<ui.Image> _imageFromBytes(Uint8List bytes) async {
+    final codec = await ui.instantiateImageCodec(bytes);
+    final frame = await codec.getNextFrame();
+    return frame.image;
+  }
+
   static Future<ui.Image> _logoFromPath(String? path) async {
     Uint8List bytes;
     if (path != null && path.isNotEmpty && File(path).existsSync()) {
@@ -21,33 +29,49 @@ class ImageService {
     } else {
       bytes = (await rootBundle.load('assets/logo.png')).buffer.asUint8List();
     }
-    final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-    return frame.image;
+    return _imageFromBytes(bytes);
   }
 
   static Future<ui.Image?> _qrFromPath(String? path) async {
     if (path == null || path.isEmpty || !File(path).existsSync()) return null;
     final bytes = await File(path).readAsBytes();
-    final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-    return frame.image;
+    return _imageFromBytes(bytes);
+  }
+
+  /// Prefer the property's stored base64 (survives backup/restore), then a
+  /// live file path, then the bundled app logo.
+  static Future<ui.Image> _logoForBill(Bill b) async {
+    final prop = await DBHelper.instance.getProperty(b.propertyId);
+    if (prop != null && prop.logoData.isNotEmpty) {
+      try {
+        return _imageFromBytes(base64Decode(prop.logoData));
+      } catch (_) {}
+    }
+    return _logoFromPath(
+        b.bizLogo.isNotEmpty ? b.bizLogo : AppSettings.instance.logoPath);
+  }
+
+  static Future<ui.Image?> _qrForBill(Bill b) async {
+    final prop = await DBHelper.instance.getProperty(b.propertyId);
+    if (prop != null && prop.qrData.isNotEmpty) {
+      try {
+        return _imageFromBytes(base64Decode(prop.qrData));
+      } catch (_) {}
+    }
+    return _qrFromPath(
+        b.bizQr.isNotEmpty ? b.bizQr : AppSettings.instance.qrPath);
   }
 
   static const double _w = 1080;
 
   static Future<Uint8List> billImage(Bill b) async {
-    final logoPath =
-        b.bizLogo.isNotEmpty ? b.bizLogo : AppSettings.instance.logoPath;
-    final qrPath =
-        b.bizQr.isNotEmpty ? b.bizQr : AppSettings.instance.qrPath;
     final bizName =
         b.bizName.isNotEmpty ? b.bizName : AppSettings.instance.businessName;
     final bizTagline =
         b.bizTagline.isNotEmpty ? b.bizTagline : AppSettings.instance.tagline;
     final bizUpi = b.bizUpi.isNotEmpty ? b.bizUpi : AppSettings.instance.upiId;
-    final logo = await _logoFromPath(logoPath);
-    final qr = await _qrFromPath(qrPath);
+    final logo = await _logoForBill(b);
+    final qr = await _qrForBill(b);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
 
@@ -62,11 +86,13 @@ class ImageService {
       ('Basic Rent', Fmt.money(b.basicRent)),
       if (b.parking > 0) ('Parking', Fmt.money(b.parking)),
       if (b.maintenance > 0) ('Maintenance', Fmt.money(b.maintenance)),
-      ('ELECTRICITY', ''),
-      ('Previous Reading', Fmt.reading(b.previousReading)),
-      ('Current Reading', Fmt.reading(b.currentReading)),
-      ('Units Consumed', Fmt.reading(b.units)),
-      ('Charges', Fmt.money(b.electricityCharge)),
+      if (b.electricityCharge > 0) ...[
+        ('ELECTRICITY', ''),
+        ('Previous Reading', Fmt.reading(b.previousReading)),
+        ('Current Reading', Fmt.reading(b.currentReading)),
+        ('Units Consumed', Fmt.reading(b.units)),
+        ('Charges', Fmt.money(b.electricityCharge)),
+      ],
       if (b.gasCharge > 0) ...[
         ('GAS', ''),
         ('Previous Reading', Fmt.reading(b.gasPrev)),
