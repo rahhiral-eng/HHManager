@@ -47,23 +47,26 @@ class _RentavyaAppState extends State<RentavyaApp>
       builder: (context, _) {
         final mode = AppSettings.instance.themeMode;
         final scale = AppSettings.instance.fontScale;
-        final themeMode = mode == 'light'
-            ? ThemeMode.light
-            : mode == 'dark'
-                ? ThemeMode.dark
-                : ThemeMode.system;
+        // Single source of truth for OS brightness (context-free), used for
+        // BOTH the MaterialApp theme and AppColors so they can never disagree
+        // or invert relative to each other.
+        final deviceDark =
+            WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+                Brightness.dark;
+        final effectiveDark =
+            mode == 'dark' || (mode == 'system' && deviceDark);
+        // AppColors' 'system' branch reads systemDark; keep it aligned.
+        AppSettings.instance.systemDark = deviceDark;
         return MaterialApp(
           title: "Rentavya",
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
-          themeMode: themeMode,
+          // Explicit light/dark (not ThemeMode.system) so the theme matches
+          // the exact same brightness AppColors uses.
+          themeMode: effectiveDark ? ThemeMode.dark : ThemeMode.light,
           builder: (context, child) {
             final mq = MediaQuery.of(context);
-            // Keep AppColors in sync with the theme MaterialApp actually used,
-            // so 'System' mode resolves colours from one source of truth.
-            AppSettings.instance.systemDark =
-                mq.platformBrightness == Brightness.dark;
             return MediaQuery(
               data: mq.copyWith(textScaler: TextScaler.linear(scale)),
               child: child!,
