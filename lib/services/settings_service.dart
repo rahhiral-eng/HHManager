@@ -151,6 +151,16 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Called when the OS light/dark setting changes. Updates the cached
+  /// brightness and notifies listeners so every screen (not just ThemeData
+  /// consumers) rebuilds with the new theme immediately.
+  void refreshBrightness() {
+    systemDark =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+            Brightness.dark;
+    notifyListeners();
+  }
+
   Future<void> setBackupFrequency(String freq) async {
     backupFrequency = freq;
     await DBHelper.instance.setSetting('backup_frequency', freq);

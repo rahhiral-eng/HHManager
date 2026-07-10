@@ -427,7 +427,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _collectionHero() {
     final collected = _stats['collected'] ?? 0;
-    final isLight = AppSettings.instance.themeMode == 'light';
+    final isLight = AppColors.isLight;
     final gradientColors = isLight
         ? [const Color(0xFFFFF6DD), const Color(0xFFFBEFC9)]
         : [const Color(0xFF20180A), const Color(0xFF141414)];

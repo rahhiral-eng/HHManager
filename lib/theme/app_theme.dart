@@ -24,6 +24,10 @@ class AppColors {
     return !AppSettings.instance.systemDark;
   }
 
+  /// Public effective-brightness check for widgets that style themselves
+  /// (e.g. custom gradients) instead of relying on ThemeData.
+  static bool get isLight => _light;
+
   static const Color gold = Brand.primary; // accent (blue)
   static const Color goldLight = Brand.primaryLight;
   static const Color success = Color(0xFF2E9E5B);

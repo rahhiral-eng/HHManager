@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../core/constants.dart';
 import '../database/db_helper.dart';
 import '../models/models.dart';
-import '../services/ocr_service.dart';
 import '../theme/app_theme.dart';
 import 'bill_detail_screen.dart';
 
@@ -296,133 +294,14 @@ class _ReadingEntryScreenState extends State<ReadingEntryScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  /// Lets the user scan/upload a meter photo, runs OCR, and shows the detected
-  /// numbers so they can tap the correct one - which fills [target].
-  Future<void> _scanInto(TextEditingController target, String label) async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Take a photo'),
-              onTap: () => Navigator.pop(context, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
-              onTap: () => Navigator.pop(context, ImageSource.gallery),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (source == null) return;
-
-    final picker = ImagePicker();
-    final XFile? shot;
-    try {
-      shot = await picker.pickImage(source: source, imageQuality: 90);
-    } catch (e) {
-      _snack('Could not open the camera/gallery: $e');
-      return;
-    }
-    if (shot == null) return;
-
-    if (mounted) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => const Center(
-            child: CircularProgressIndicator(color: AppColors.gold)),
-      );
-    }
-    final numbers = await OcrService.readNumbers(shot.path);
-    if (mounted) Navigator.of(context).pop(); // close spinner
-    if (!mounted) return;
-
-    if (numbers.isEmpty) {
-      _snack('No numbers detected. Try a clearer, well-lit photo.');
-      return;
-    }
-
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Tap the $label reading',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              Text(
-                'These are the numbers found in the photo. Tap the correct '
-                'one - you can still edit it after.',
-                style: TextStyle(
-                    color: AppColors.textSecondary, fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final n in numbers)
-                    ActionChip(
-                      label: Text(n,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w600)),
-                      onPressed: () => Navigator.pop(context, n),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (chosen == null) return;
-    setState(() {
-      target.text = chosen;
-    });
-  }
-
-  /// A reading TextField with a scan button on the right.
+  /// A plain reading TextField.
   Widget _readingField(
       TextEditingController c, String label, String scanLabel) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: TextField(
-            controller: c,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: label),
-            onChanged: (_) => setState(() {}),
-          ),
-        ),
-        const SizedBox(width: 6),
-        IconButton(
-          tooltip: 'Scan $scanLabel from photo',
-          icon: const Icon(Icons.document_scanner_outlined,
-              color: AppColors.gold),
-          onPressed: () => _scanInto(c, scanLabel),
-        ),
-      ],
+    return TextField(
+      controller: c,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(labelText: label),
+      onChanged: (_) => setState(() {}),
     );
   }
 

@@ -32,11 +32,11 @@ class _RentavyaAppState extends State<RentavyaApp>
 
   @override
   void didChangePlatformBrightness() {
-    // When following the system theme, rebuild so every widget re-resolves
-    // its colours for the new brightness (fixes leftover colours in System
-    // mode when the OS light/dark setting changes).
-    if (AppSettings.instance.themeMode == 'system' && mounted) {
-      setState(() {});
+    // When following the system theme, notify AppSettings so every screen
+    // (including AppColors-based widgets, not just ThemeData consumers)
+    // rebuilds with the new brightness - no manual tab switch needed.
+    if (AppSettings.instance.themeMode == 'system') {
+      AppSettings.instance.refreshBrightness();
     }
   }
 
