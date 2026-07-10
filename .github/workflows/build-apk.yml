@@ -112,10 +112,23 @@ jobs:
                          r'\1\n            signingConfig = signingConfigs.getByName("release")',
                          s, count=1)
 
+          # Disable R8/minify + resource shrinking for release. Flutter APKs
+          # don't need them, and R8 fails on ML Kit's optional language modules
+          # (Chinese/Japanese/Korean/Devanagari) that we don't bundle. Anchor on
+          # the release signingConfig line we just ensured exists.
+          anchor = 'signingConfig = signingConfigs.getByName("release")'
+          if anchor in s and 'isMinifyEnabled' not in s:
+              s = s.replace(
+                  anchor,
+                  anchor +
+                  '\n            isMinifyEnabled = false'
+                  '\n            isShrinkResources = false',
+                  1)
+
           open(p, 'w').write(s)
           print("Signing config injected.")
           PY
-          echo "===== build.gradle.kts (no secrets shown) =====" && grep -n "signingConfig\|keystoreProperties" android/app/build.gradle.kts
+          echo "===== build.gradle.kts (no secrets shown) =====" && grep -n "signingConfig\|keystoreProperties\|isMinifyEnabled\|isShrinkResources" android/app/build.gradle.kts
 
       - name: Get dependencies
         run: flutter pub get
