@@ -49,30 +49,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _load() async {
-    final noProp = await AppSettings.instance.hasNoProperty();
-    if (noProp) {
+    try {
+      final noProp = await AppSettings.instance.hasNoProperty();
+      if (noProp) {
+        if (!mounted) return;
+        setState(() {
+          _noProperty = true;
+          _loading = false;
+        });
+        return;
+      }
+      final pid = AppSettings.instance.activePropertyId;
+      final stats = await DBHelper.instance.dashboardStats(_monthKey, propertyId: pid);
+      final rooms = await DBHelper.instance.getRooms(propertyId: pid);
+      final bills = await DBHelper.instance.getBillsForMonth(_monthKey, propertyId: pid);
+      final vacancy = await DBHelper.instance.vacancyStats(propertyId: pid);
+      final byRoom = <int, Bill>{for (final b in bills) b.roomId: b};
       if (!mounted) return;
       setState(() {
-        _noProperty = true;
+        _noProperty = false;
+        _stats = stats;
+        _rooms = rooms;
+        _monthBills = byRoom;
+        _vacancy = vacancy;
         _loading = false;
       });
-      return;
+    } catch (e) {
+      // Never leave the dashboard stuck on the spinner if a query fails.
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _rooms = const [];
+        _stats = const {};
+        _monthBills = const {};
+        _vacancy = const {};
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load dashboard: $e')));
     }
-    final stats = await DBHelper.instance.dashboardStats(_monthKey, propertyId: AppSettings.instance.activePropertyId);
-    final rooms = await DBHelper.instance.getRooms(propertyId: AppSettings.instance.activePropertyId);
-    final bills = await DBHelper.instance.getBillsForMonth(_monthKey, propertyId: AppSettings.instance.activePropertyId);
-    final vacancy = await DBHelper.instance
-        .vacancyStats(propertyId: AppSettings.instance.activePropertyId);
-    final byRoom = <int, Bill>{for (final b in bills) b.roomId: b};
-    if (!mounted) return;
-    setState(() {
-      _noProperty = false;
-      _stats = stats;
-      _rooms = rooms;
-      _monthBills = byRoom;
-      _vacancy = vacancy;
-      _loading = false;
-    });
   }
 
   ({int paid, int partial, int due, int vacant, int pendingReading}) _counts() {

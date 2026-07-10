@@ -43,21 +43,16 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
     });
   }
 
-  Future<void> _switch(Property p) async {
-    await AppSettings.instance.switchProperty(p.id!);
-    await _load();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Switched To ${p.name}.')));
-  }
-
   Future<void> _edit({Property? property}) async {
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => PropertyFormScreen(property: property),
     ));
     if (saved == true) {
       await AppSettings.instance.refreshActiveProperty();
-      _load();
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Property saved.')));
     }
   }
 
@@ -155,22 +150,17 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                       ),
                       trailing: PopupMenuButton<String>(
                         onSelected: (v) {
-                          if (v == 'switch') _switch(p);
                           if (v == 'edit') _edit(property: p);
                           if (v == 'delete') _delete(p);
                         },
                         itemBuilder: (context) => [
-                          if (p.id != _activeId)
-                            const PopupMenuItem(
-                                value: 'switch',
-                                child: Text('Set As Active')),
                           const PopupMenuItem(
                               value: 'edit', child: Text('Edit')),
                           const PopupMenuItem(
                               value: 'delete', child: Text('Delete')),
                         ],
                       ),
-                      onTap: p.id == _activeId ? null : () => _switch(p),
+                      onTap: () => _edit(property: p),
                     ),
                   ),
                 const SizedBox(height: 80),
@@ -277,10 +267,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         qrData: _qrData,
       ));
     }
-    // If we edited the active property, refresh its cached branding.
-    if (isEdit && widget.property!.id == AppSettings.instance.activePropertyId) {
-      await AppSettings.instance.refreshActiveProperty();
-    }
+    // Note: refreshing the active property is handled by the caller (_edit)
+    // AFTER this screen pops, so the pop is never skipped by an unmount.
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }

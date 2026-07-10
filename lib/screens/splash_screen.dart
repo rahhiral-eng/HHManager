@@ -28,11 +28,19 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _boot() async {
-    // Load business settings (branding, theme) before entering the app.
-    await AppSettings.instance.load();
-    // Try to restore a previous Google session silently. If it works, the
-    // user goes straight in (no login screen). If not, they must sign in.
-    final signedIn = await DriveBackupService.instance.trySilentSignIn();
+    bool signedIn = false;
+    try {
+      // Load business settings (branding, theme) before entering the app.
+      await AppSettings.instance.load();
+    } catch (_) {
+      // Never let a load error trap the user on the splash forever.
+    }
+    try {
+      // Try to restore a previous Google session silently.
+      signedIn = await DriveBackupService.instance.trySilentSignIn();
+    } catch (_) {
+      signedIn = false;
+    }
     await Future.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
     Navigator.of(context).pushReplacement(

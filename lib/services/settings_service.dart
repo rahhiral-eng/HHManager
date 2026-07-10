@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -50,6 +51,10 @@ class AppSettings extends ChangeNotifier {
     phone = s['phone'] ?? phone;
     panNumber = s['pan_number'] ?? panNumber;
     themeMode = s['theme_mode'] ?? themeMode;
+    // Seed the OS brightness now so 'system' mode is correct on the very first
+    // frame, before the root widget's builder runs.
+    systemDark = WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+        Brightness.dark;
     backupFrequency = s['backup_frequency'] ?? backupFrequency;
     lastDriveBackup = s['last_drive_backup'] ?? lastDriveBackup;
     fontScale = double.tryParse(s['font_scale'] ?? '') ?? 1.0;
