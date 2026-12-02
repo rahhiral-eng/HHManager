@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Replaced by `flutter build web --base-href` (the GitHub Pages folder). -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Rentavya - Smart rent management for rental rooms.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Install to the iPhone / Android home screen and open full screen. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Rentavya">
+  <meta name="theme-color" content="#000000">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="manifest" href="manifest.json">
+  <title>Rentavya</title>
+
+  <style>
+    html, body { margin: 0; height: 100%; background: #000000; }
+  </style>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // Offline support: caches the app so it opens without internet.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('rentavya_sw.js');
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# Icons for the iPhone web app only (used by .github/workflows/build-web.yml).
+# The Android icons are still configured in pubspec.yaml.
+flutter_launcher_icons:
+  android: false
+  ios: false
+  image_path: "assets/icon.png"
+  web:
+    generate: true
+    image_path: "assets/icon.png"
+    background_color: "#000000"
+    theme_color: "#000000"

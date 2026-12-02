@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
@@ -212,6 +214,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _brandLogo(double size) {
+    if (kIsWeb) {
+      // iPhone web app: images live in the database, not in files.
+      final data = AppSettings.instance.logoData;
+      if (data.isNotEmpty) {
+        try {
+          return Image.memory(base64Decode(data),
+              width: size, height: size, fit: BoxFit.cover);
+        } catch (_) {}
+      }
+      return Image.asset('assets/logo.png', width: size, height: size);
+    }
     final path = AppSettings.instance.logoPath;
     if (path != null && File(path).existsSync()) {
       return Image.file(File(path),

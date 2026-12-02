@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../services/backup_service.dart';
 import '../services/drive_backup_service.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
+import '../web_support/web_support.dart';
 import 'login_screen.dart';
 
 /// Google Drive backup: sign in with the user's OWN account, back up / restore
@@ -193,6 +195,7 @@ class _DriveBackupScreenState extends State<DriveBackupScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppSettings.instance;
+    if (kIsWeb) return _buildWeb(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Google Account & Backup')),
       body: AbsorbPointer(
@@ -348,6 +351,138 @@ class _DriveBackupScreenState extends State<DriveBackupScreen> {
                       ),
                   ],
                 ),
+              ),
+            ),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.only(top: 20),
+                child: Center(
+                    child:
+                        CircularProgressIndicator(color: AppColors.gold)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // iPhone web app: no Google sign-in. Data lives in Safari's storage on this
+  // phone, so backups are files the user saves (Files, iCloud Drive, Google
+  // Drive app, WhatsApp...). The same .db file restores on Android too.
+  // ---------------------------------------------------------------------
+
+  Future<void> _webSaveBackup() async {
+    setState(() => _busy = true);
+    try {
+      final ok = await BackupService.exportBackup();
+      if (ok) await AppSettings.instance.markBackedUpNow();
+      _snack(ok ? 'Backup file ready. Save it to Files or iCloud Drive.'
+          : 'Nothing to back up yet.');
+    } catch (e) {
+      _snack('Backup error: $e');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _webRestore() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restore From A File?'),
+        content: const Text(
+            'Pick a Rentavya backup file (.db) - from this iPhone or one '
+            'exported from the Android app. This replaces all current data '
+            'on this iPhone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Choose File')),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    setState(() => _busy = true);
+    bool ok = false;
+    try {
+      ok = await BackupService.browseAndRestore();
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) {
+      _snack('Restore cancelled, or that is not a Rentavya backup file.');
+      return;
+    }
+    _snack('Restored. Reloading...');
+    await Future.delayed(const Duration(milliseconds: 800));
+    reloadWebApp();
+  }
+
+  Widget _buildWeb(BuildContext context) {
+    final s = AppSettings.instance;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Backup & Restore')),
+      body: AbsorbPointer(
+        absorbing: _busy,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.phone_iphone,
+                        color: AppColors.gold, size: 30),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Your data is stored on this iPhone only. Save a '
+                        'backup file regularly (to Files, iCloud Drive or '
+                        'the Google Drive app) so you never lose it. Backup '
+                        'files work on both iPhone and Android.',
+                        style: TextStyle(
+                            color: AppColors.textSecondary, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.backup_outlined),
+                    title: const Text('Save Backup File'),
+                    subtitle: Text(
+                      s.lastDriveBackup.isEmpty
+                          ? 'Never backed up yet'
+                          : 'Last: ${_friendly(s.lastDriveBackup)}',
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 12),
+                    ),
+                    onTap: _webSaveBackup,
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.file_open_outlined),
+                    title: const Text('Restore From A File'),
+                    subtitle: Text(
+                      'Also use this to move your data from the Android app.',
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 12),
+                    ),
+                    onTap: _webRestore,
+                  ),
+                ],
               ),
             ),
             if (_busy)

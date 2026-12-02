@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../services/drive_backup_service.dart';
@@ -30,6 +31,20 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _maybeAutoBackup() async {
     final s = AppSettings.instance;
     if (!s.isBackupDue) return;
+    if (kIsWeb) {
+      // iPhone web app: data lives only on the phone, so nudge the user to
+      // save a backup file (Safari cannot back up silently).
+      if (await s.hasNoProperty()) return;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 6),
+          content: Text(
+              'Backup due: Settings > Backup & Restore > Save Backup File.'),
+        ),
+      );
+      return;
+    }
     final drive = DriveBackupService.instance;
     // Only proceed if a silent (non-interactive) sign-in succeeds - we never
     // pop a sign-in dialog automatically.

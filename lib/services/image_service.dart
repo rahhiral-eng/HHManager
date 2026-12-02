@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -24,7 +25,7 @@ class ImageService {
 
   static Future<ui.Image> _logoFromPath(String? path) async {
     Uint8List bytes;
-    if (path != null && path.isNotEmpty && File(path).existsSync()) {
+    if (!kIsWeb && path != null && path.isNotEmpty && File(path).existsSync()) {
       bytes = await File(path).readAsBytes();
     } else {
       bytes = (await rootBundle.load('assets/logo.png')).buffer.asUint8List();
@@ -33,7 +34,7 @@ class ImageService {
   }
 
   static Future<ui.Image?> _qrFromPath(String? path) async {
-    if (path == null || path.isEmpty || !File(path).existsSync()) return null;
+    if (kIsWeb || path == null || path.isEmpty || !File(path).existsSync()) return null;
     final bytes = await File(path).readAsBytes();
     return _imageFromBytes(bytes);
   }

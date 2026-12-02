@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -207,7 +210,41 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
   late List<String> _docs =
       widget.agreement?.documents.toList() ?? <String>[];
 
+  /// iPhone web app: there is no file system, so a document is kept inside
+  /// the database as "webdoc:<file name>|<base64 bytes>".
+  static const _webDocPrefix = 'webdoc:';
+
+  static String _docName(String doc) {
+    if (!doc.startsWith(_webDocPrefix)) return p.basename(doc);
+    final bar = doc.indexOf('|');
+    return bar < 0 ? 'document' : doc.substring(_webDocPrefix.length, bar);
+  }
+
+  static Uint8List? _webDocBytes(String doc) {
+    if (!doc.startsWith(_webDocPrefix)) return null;
+    final bar = doc.indexOf('|');
+    if (bar < 0) return null;
+    try {
+      return base64Decode(doc.substring(bar + 1));
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _pickDocument() async {
+    if (kIsWeb) {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+        withData: true,
+      );
+      final file = result?.files.single;
+      final bytes = file?.bytes;
+      if (file == null || bytes == null) return;
+      final name = file.name.replaceAll(RegExp(r'[;|]'), '_');
+      setState(() => _docs.add('$_webDocPrefix$name|${base64Encode(bytes)}'));
+      return;
+    }
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
@@ -443,14 +480,25 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
           else
             ..._docs.asMap().entries.map((e) {
               final path = e.value;
-              final name = p.basename(path);
-              final isPdf = path.toLowerCase().endsWith('.pdf');
+              final name = _docName(path);
+              final isPdf = name.toLowerCase().endsWith('.pdf');
+              final webBytes = kIsWeb ? _webDocBytes(path) : null;
               return Card(
                 child: ListTile(
                   dense: true,
                   leading: isPdf
                       ? const Icon(Icons.picture_as_pdf_outlined,
                           color: AppColors.danger)
+                      : kIsWeb
+                          ? (webBytes != null
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Image.memory(webBytes,
+                                      width: 40,
+                                      height: 40,
+                                      fit: BoxFit.cover),
+                                )
+                              : const Icon(Icons.image_outlined))
                       : (File(path).existsSync()
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(4),

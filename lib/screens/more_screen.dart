@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
@@ -101,9 +102,12 @@ class _MoreScreenState extends State<MoreScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.cloud_sync_outlined),
-                  title: const Text('Google Account & Backup'),
+                  title: Text(
+                      kIsWeb ? 'Backup & Restore' : 'Google Account & Backup'),
                   subtitle: Text(
-                    'Switch Account And Set Backup Frequency.',
+                    kIsWeb
+                        ? 'Save A Backup File Or Restore One.'
+                        : 'Switch Account And Set Backup Frequency.',
                     style: TextStyle(
                         color: AppColors.textSecondary, fontSize: 12),
                   ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -26,7 +27,7 @@ class PdfService {
   }
 
   static Future<pw.MemoryImage> _logoFromPath(String? path) async {
-    if (path != null && path.isNotEmpty && File(path).existsSync()) {
+    if (!kIsWeb && path != null && path.isNotEmpty && File(path).existsSync()) {
       return pw.MemoryImage(await File(path).readAsBytes());
     }
     return pw.MemoryImage(
@@ -44,7 +45,7 @@ class PdfService {
   }
 
   static Future<pw.MemoryImage?> _qrFromPath(String? path) async {
-    if (path != null && path.isNotEmpty && File(path).existsSync()) {
+    if (!kIsWeb && path != null && path.isNotEmpty && File(path).existsSync()) {
       return pw.MemoryImage(await File(path).readAsBytes());
     }
     return null;

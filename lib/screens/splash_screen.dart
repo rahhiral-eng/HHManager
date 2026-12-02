@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../services/drive_backup_service.dart';
@@ -35,11 +36,16 @@ class _SplashScreenState extends State<SplashScreen>
     } catch (_) {
       // Never let a load error trap the user on the splash forever.
     }
-    try {
-      // Try to restore a previous Google session silently.
-      signedIn = await DriveBackupService.instance.trySilentSignIn();
-    } catch (_) {
-      signedIn = false;
+    if (kIsWeb) {
+      // iPhone web app: no Google sign-in; data is backed up to a file.
+      signedIn = true;
+    } else {
+      try {
+        // Try to restore a previous Google session silently.
+        signedIn = await DriveBackupService.instance.trySilentSignIn();
+      } catch (_) {
+        signedIn = false;
+      }
     }
     await Future.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;

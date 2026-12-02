@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
@@ -201,7 +202,21 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
   final _picker = ImagePicker();
 
-  Future<String?> _pickImage(String kind) async {
+  /// Picks an image and returns (file path, base64 data). On the iPhone web
+  /// app there is no file system, so the path is empty and only the base64
+  /// copy (stored in the database) is kept.
+  Future<({String path, String data})?> _pickImage(String kind) async {
+    if (kIsWeb) {
+      final x = await _picker.pickImage(source: ImageSource.gallery);
+      if (x == null) return null;
+      return (path: '', data: base64Encode(await x.readAsBytes()));
+    }
+    final path = await _pickImageFile(kind);
+    if (path == null) return null;
+    return (path: path, data: base64Encode(await File(path).readAsBytes()));
+  }
+
+  Future<String?> _pickImageFile(String kind) async {
     final x = await _picker.pickImage(source: ImageSource.gallery);
     if (x == null) return null;
     final docs = await getApplicationDocumentsDirectory();
@@ -298,23 +313,21 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
           Row(
             children: [
               _imageBox('Logo', _logoPath, _logoData, () async {
-                final path = await _pickImage('logo');
-                if (path != null) {
-                  final data = base64Encode(await File(path).readAsBytes());
+                final picked = await _pickImage('logo');
+                if (picked != null) {
                   setState(() {
-                    _logoPath = path;
-                    _logoData = data;
+                    _logoPath = picked.path.isEmpty ? null : picked.path;
+                    _logoData = picked.data;
                   });
                 }
               }),
               const SizedBox(width: 16),
               _imageBox('Payment QR', _qrPath, _qrData, () async {
-                final path = await _pickImage('qr');
-                if (path != null) {
-                  final data = base64Encode(await File(path).readAsBytes());
+                final picked = await _pickImage('qr');
+                if (picked != null) {
                   setState(() {
-                    _qrPath = path;
-                    _qrData = data;
+                    _qrPath = picked.path.isEmpty ? null : picked.path;
+                    _qrData = picked.data;
                   });
                 }
               }),
@@ -333,7 +346,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
   Widget _imageBox(String label, String? path, String data, VoidCallback onTap) {
     Widget preview;
-    if (path != null && File(path).existsSync()) {
+    if (!kIsWeb && path != null && File(path).existsSync()) {
       preview = ClipRRect(
         borderRadius: BorderRadius.circular(10),
         child: Image.file(File(path), fit: BoxFit.contain),

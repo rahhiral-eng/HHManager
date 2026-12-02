@@ -1,11 +1,14 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'screens/splash_screen.dart';
 import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
+import 'web_support/web_support.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) initWebDatabase();
   runApp(const RentavyaApp());
 }
 

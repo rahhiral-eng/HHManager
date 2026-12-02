@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -11,6 +12,7 @@ import '../models/models.dart';
 import 'image_service.dart';
 import 'settings_service.dart';
 import 'pdf_service.dart';
+import '../web_support/web_support.dart';
 
 /// Which way to send the bill.
 enum BillFormat { pdf, image, text }
@@ -103,15 +105,44 @@ class ShareService {
     return file;
   }
 
+  /// A shareable file: a temp file on Android, in-memory on the web app.
+  static Future<XFile> _xfile(
+      String name, Uint8List bytes, String mimeType) async {
+    if (kIsWeb) {
+      return XFile.fromData(bytes, name: name, mimeType: mimeType);
+    }
+    final f = await _tempFile(name, bytes);
+    return XFile(f.path, mimeType: mimeType);
+  }
+
+  /// Opens the share sheet. On the iPhone web app, if Safari refuses the
+  /// share (e.g. it took too long to build the PDF), the file is opened
+  /// instead so it can still be saved or shared from Safari's preview.
+  static Future<void> _share(XFile file, String text) async {
+    if (!kIsWeb) {
+      await Share.shareXFiles([file], text: text);
+      return;
+    }
+    final bytes = await file.readAsBytes();
+    final mime = file.mimeType ?? 'application/octet-stream';
+    try {
+      // "unavailable" is reported even after a successful browser share, and
+      // share_plus downloads by itself when sharing is unsupported, so only
+      // fall back on an actual error.
+      await Share.shareXFiles([file],
+          text: text, fileNameOverrides: [file.name]);
+    } catch (_) {
+      downloadBytes(bytes, file.name, mime);
+    }
+  }
+
   static Future<XFile> _billFile(Bill b, BillFormat format) async {
     if (format == BillFormat.pdf) {
       final bytes = await PdfService.billPdf(b);
-      final f = await _tempFile('${b.billNumber}.pdf', bytes);
-      return XFile(f.path, mimeType: 'application/pdf');
+      return _xfile('${b.billNumber}.pdf', bytes, 'application/pdf');
     } else {
       final bytes = await ImageService.billImage(b);
-      final f = await _tempFile('${b.billNumber}.png', bytes);
-      return XFile(f.path, mimeType: 'image/png');
+      return _xfile('${b.billNumber}.png', bytes, 'image/png');
     }
   }
 
@@ -132,7 +163,7 @@ class ShareService {
     }
     final xfile = await _billFile(b, format);
     try {
-      await Share.shareXFiles([xfile], text: billText(b));
+      await _share(xfile, billText(b));
     } catch (_) {
       // ignore share errors; already marked sent above
     }
@@ -155,10 +186,10 @@ class ShareService {
       List<Bill> bills, String label) async {
     final bytes = await PdfService.combinedBillsPdf(bills);
     final safe = label.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
-    final file = await _tempFile('AllBills_$safe.pdf', bytes);
-    await Share.shareXFiles(
-      [XFile(file.path, mimeType: 'application/pdf')],
-      text: 'All bills - $label - ${AppSettings.instance.businessName}',
+    final file = await _xfile('AllBills_$safe.pdf', bytes, 'application/pdf');
+    await _share(
+      file,
+      'All bills - $label - ${AppSettings.instance.businessName}',
     );
   }
 
@@ -171,11 +202,12 @@ class ShareService {
   }) async {
     final bytes = await PdfService.statementPdf(
         room: room, bills: bills, payments: payments, months: months);
-    final file = await _tempFile(
-        'Statement_Room_${room.roomNumber}_${months}m.pdf', bytes);
-    await Share.shareXFiles(
-      [XFile(file.path, mimeType: 'application/pdf')],
-      text:
+    final file = await _xfile(
+        'Statement_Room_${room.roomNumber}_${months}m.pdf',
+        bytes,
+        'application/pdf');
+    await _share(
+      file,
           'Statement - Room ${room.roomNumber} (last $months months) - ${AppSettings.instance.businessName}',
     );
   }

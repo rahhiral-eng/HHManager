@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
@@ -36,6 +37,8 @@ class DriveBackupService {
   /// Attempts a silent sign-in (no UI) using a previously granted session.
   /// Safe to call on app start.
   Future<bool> trySilentSignIn() async {
+    // The iPhone web app has no Google sign-in (it backs up to a file).
+    if (kIsWeb) return false;
     try {
       _account = await _googleSignIn.signInSilently();
       return _account != null;
@@ -46,6 +49,7 @@ class DriveBackupService {
 
   /// Interactive sign-in (shows the Google account picker / consent).
   Future<bool> signIn() async {
+    if (kIsWeb) return false;
     try {
       _account = await _googleSignIn.signIn();
       return _account != null;
@@ -75,6 +79,7 @@ class DriveBackupService {
   }
 
   Future<drive.DriveApi?> _driveApi() async {
+    if (kIsWeb) return null;
     _account ??= await _googleSignIn.signInSilently();
     if (_account == null) return null;
     final client = await _googleSignIn.authenticatedClient();
